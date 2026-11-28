@@ -13,6 +13,7 @@ from opencmo.tools.geo_providers import (
     CloroBingAIModeProvider,
     CloroChatGPTProvider,
     CloroGeminiProvider,
+    CloroMetaAIProvider,
     DeepSeekProvider,
     DefaultLLMProvider,
     DoubaoProvider,
@@ -41,13 +42,13 @@ def _use_light_profile(monkeypatch):
 
 
 def test_geo_provider_registry():
-    assert len(GEO_PROVIDER_REGISTRY) == 17
+    assert len(GEO_PROVIDER_REGISTRY) == 18
     names = {p.name for p in GEO_PROVIDER_REGISTRY}
     assert names == {
         "Default LLM", "Perplexity", "You.com", "ChatGPT", "Claude", "Gemini",
         "Kimi", "Qwen", "DeepSeek", "Zhipu GLM", "Doubao", "MetaSo", "360 AI",
         "ChatGPT (cloro)", "Gemini (cloro)", "Google AI Mode (cloro)",
-        "Bing AI Mode (cloro)",
+        "Bing AI Mode (cloro)", "Meta AI (cloro)",
     }
 
 
@@ -84,6 +85,7 @@ def test_api_providers_disabled_without_keys():
         assert not CloroGeminiProvider().is_enabled
         assert not CloroAIModeProvider().is_enabled
         assert not CloroBingAIModeProvider().is_enabled
+        assert not CloroMetaAIProvider().is_enabled
 
 
 def test_chatgpt_requires_opt_in():
@@ -600,6 +602,7 @@ _CLORO_ANSWER = {
         (CloroGeminiProvider, "gemini"),
         (CloroAIModeProvider, "aimode"),
         (CloroBingAIModeProvider, "bing/aimode"),
+        (CloroMetaAIProvider, "meta-ai"),
     ],
 )
 async def test_cloro_provider_parse(provider_cls, engine):

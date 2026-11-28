@@ -950,7 +950,7 @@ class DoubaoProvider(_OpenAICompatibleProvider):
 
 
 # ---------------------------------------------------------------------------
-# cloro providers: answers from the ChatGPT, Gemini, Google AI Mode and Bing AI Mode web apps
+# cloro providers: answers from the ChatGPT, Gemini, Google AI Mode, Bing AI Mode and Meta AI web apps
 # ---------------------------------------------------------------------------
 
 CLORO_API_BASE = "https://api.cloro.dev/v1/monitor"
@@ -967,7 +967,7 @@ class _CloroProvider(GeoProvider):
     status = "disabled"
     requires_auth = True
     auth_env_vars = ["CLORO_API_KEY"]
-    engine: str  # cloro monitor endpoint: "chatgpt" | "gemini" | "aimode" | "bing/aimode"
+    engine: str  # cloro monitor endpoint: "chatgpt" | "gemini" | "aimode" | "bing/aimode" | "meta-ai"
 
     @property
     def is_enabled(self) -> bool:
@@ -1058,6 +1058,11 @@ class CloroBingAIModeProvider(_CloroProvider):
     engine = "bing/aimode"
 
 
+class CloroMetaAIProvider(_CloroProvider):
+    name = "Meta AI (cloro)"
+    engine = "meta-ai"
+
+
 # ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
@@ -1112,4 +1117,5 @@ GEO_PROVIDER_REGISTRY: list[GeoProvider] = [
     CloroGeminiProvider(),
     CloroAIModeProvider(),
     CloroBingAIModeProvider(),
+    CloroMetaAIProvider(),
 ]
