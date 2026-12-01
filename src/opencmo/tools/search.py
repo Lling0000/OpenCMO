@@ -1,4 +1,4 @@
-"""Web search tool — Tavily-first, with OpenAI WebSearchTool or crawl4ai fallback."""
+"""Web search tool — Tavily-first, then Tapline, with OpenAI WebSearchTool or crawl4ai fallback."""
 
 import logging
 
@@ -17,16 +17,19 @@ async def web_search(query: str) -> str:
         query: The search query string.
     """
     try:
+        from opencmo.tools.tapline_helper import tapline_search
         from opencmo.tools.tavily_helper import tavily_search
 
-        results = await tavily_search(query, max_results=5, search_depth="basic")
+        results = await tavily_search(query, max_results=5, search_depth="basic") or await tapline_search(
+            query, max_results=5,
+        )
         if results:
             parts = []
             for result in results:
                 parts.append(f"### {result.title}\n{result.url}\n\n{result.snippet}")
             return "\n\n---\n\n".join(parts)
     except Exception as exc:
-        logger.debug("Tavily search failed, trying fallback: %s", exc)
+        logger.debug("Tavily/Tapline search failed, trying fallback: %s", exc)
 
     # 2. Fallback: OpenAI built-in web search (native provider only)
     from opencmo.config import is_custom_provider
