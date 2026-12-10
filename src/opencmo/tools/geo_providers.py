@@ -961,7 +961,7 @@ class _CloroProvider(GeoProvider):
 
     The model API providers above return what the model says without the
     consumer app's web search. cloro returns the answer that the web app shows
-    to a user. Docs: https://cloro.dev/docs?utm_source=opencmo&utm_medium=byok
+    to a user. Docs: https://cloro.com/docs?utm_source=opencmo&utm_medium=byok
     """
 
     status = "disabled"

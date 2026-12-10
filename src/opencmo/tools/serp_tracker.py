@@ -243,7 +243,7 @@ class TavilySerpProvider(SerpProvider):
 
 
 class CloroSerpProvider(SerpProvider):
-    """Google organic results from https://cloro.dev?utm_source=opencmo&utm_medium=byok.
+    """Google organic results from https://cloro.com?utm_source=opencmo&utm_medium=byok.
 
     Cost: 5 credits for the first page of 10 results, plus 2 credits for each
     additional page.
