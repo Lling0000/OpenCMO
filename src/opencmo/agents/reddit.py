@@ -58,7 +58,8 @@ If the user wants to reply to an existing discussion or comment, use `reply_to_r
 For both tools:
 - Always show the preview first (confirm=False).
 - Only set confirm=True when the user explicitly says "confirm publish" or similar.
-- Requires OPENCMO_AUTO_PUBLISH=1 environment variable to actually post.
+- Publishing also requires separate approval of the tool call and OPENCMO_AUTO_PUBLISH=1.
+- Never report success until the tool returns the published URL.
 """,
         task_contract="""## Task Contract
 - Each post should sound like it came from one person who actually built the thing

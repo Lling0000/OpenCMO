@@ -1,4 +1,4 @@
-"""Auto-publish tools — Reddit + Twitter with double safety gate."""
+"""Auto-publish tools — Reddit + Twitter with approval-gated publishing."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import asyncio
 import logging
 from functools import partial
 
-from agents import function_tool
+from agents import RunContextWrapper, function_tool
 
 logger = logging.getLogger(__name__)
 
@@ -243,15 +243,21 @@ async def publish_tweet_impl(text: str, *, dry_run: bool = True) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Agent-facing tools (double safety gate)
+# Agent-facing tools (approval-gated publishing)
 # ---------------------------------------------------------------------------
 
 
-@function_tool
+async def _needs_publish_approval(_context: RunContextWrapper, params: dict, _call_id: str) -> bool:
+    """Only previews can run without a separate human decision on the tool call."""
+    # Check the raw arguments before the SDK can coerce e.g. "true" or 1 into True.
+    return not isinstance(params, dict) or params.get("confirm", False) is not False
+
+
+@function_tool(needs_approval=_needs_publish_approval)
 async def publish_to_reddit(
     subreddit: str, title: str, body: str, confirm: bool = False
 ) -> str:
-    """Publish a post to Reddit. Always shows preview first; only publishes when confirm=True AND OPENCMO_AUTO_PUBLISH=1.
+    """Publish a post to Reddit. Publishing requires confirm=True, human tool approval and OPENCMO_AUTO_PUBLISH=1.
 
     Args:
         subreddit: Target subreddit name (without r/).
@@ -272,7 +278,7 @@ async def publish_to_reddit(
         )
         if not _auto_publish_enabled():
             msg += "Set OPENCMO_AUTO_PUBLISH=1 to enable real publishing.\n"
-        msg += "Say 'confirm publish' to post for real."
+        msg += "Say 'confirm publish' to request approval for this post."
         return msg
 
     result = await publish_reddit_post_impl(subreddit, title, body, dry_run=False)
@@ -282,11 +288,11 @@ async def publish_to_reddit(
         return f"Failed to publish: {result['error']}"
 
 
-@function_tool
+@function_tool(needs_approval=_needs_publish_approval)
 async def reply_to_reddit_comment(
     parent_id: str, body: str, confirm: bool = False
 ) -> str:
-    """Reply to an existing Reddit post or comment. Always shows preview first; only publishes when confirm=True AND OPENCMO_AUTO_PUBLISH=1.
+    """Reply to an existing Reddit post or comment. Publishing requires confirm=True, human tool approval and OPENCMO_AUTO_PUBLISH=1.
 
     Args:
         parent_id: The ID or fullname of the post or comment to reply to (e.g. from fetch_discussion_detail).
@@ -305,7 +311,7 @@ async def reply_to_reddit_comment(
         )
         if not _auto_publish_enabled():
             msg += "Set OPENCMO_AUTO_PUBLISH=1 to enable real publishing.\n"
-        msg += "Say 'confirm publish' to post for real."
+        msg += "Say 'confirm publish' to request approval for this post."
         return msg
 
     result = await publish_reddit_reply_impl(parent_id, body, dry_run=False)
@@ -315,9 +321,9 @@ async def reply_to_reddit_comment(
         return f"Failed to publish reply: {result['error']}"
 
 
-@function_tool
+@function_tool(needs_approval=_needs_publish_approval)
 async def publish_to_twitter(text: str, confirm: bool = False) -> str:
-    """Publish a tweet. Always shows preview first; only publishes when confirm=True AND OPENCMO_AUTO_PUBLISH=1.
+    """Publish a tweet. Publishing requires confirm=True, human tool approval and OPENCMO_AUTO_PUBLISH=1.
 
     Args:
         text: Tweet text (max 280 characters).
@@ -335,7 +341,7 @@ async def publish_to_twitter(text: str, confirm: bool = False) -> str:
         )
         if not _auto_publish_enabled():
             msg += "Set OPENCMO_AUTO_PUBLISH=1 to enable real publishing.\n"
-        msg += "Say 'confirm publish' to post for real."
+        msg += "Say 'confirm publish' to request approval for this post."
         return msg
 
     result = await publish_tweet_impl(text, dry_run=False)
