@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import textwrap
+from pathlib import Path
 
 import pytest
 import requests
@@ -122,3 +126,87 @@ def test_main_authenticated_session_and_stream_results(monkeypatch, capsys, stat
         assert expected_error in result["error"]
     else:
         assert result["error"] is None
+
+
+def test_ci_missing_secret_writes_report_without_requests(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("OPENCMO_WEB_TOKEN", "   ")
+    monkeypatch.setattr(requests.Session, "request", lambda *_a, **_k: pytest.fail("unexpected network access"))
+    path = tmp_path / "summary.md"
+    assert main(["--project-id", "36", "--ci-summary", str(path)]) == 2
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert len(rows) == len(DEFAULT_CASES)
+    assert all(row["error"] == "authentication_not_configured" for row in rows)
+    assert "No requests sent" in path.read_text()
+
+
+@pytest.mark.parametrize(
+    ("session_status", "chat_status", "events", "expected", "call_count"),
+    [
+        (401, 200, [], "http_401", 1),
+        (200, 403, [], "http_403", 2),
+        (302, 200, [], "http_302", len(DEFAULT_CASES)),
+        (200, 200, [{"type": "done", "agent_name": "private", "final_output": "private"}], "unexpected_agent", 2 * len(DEFAULT_CASES)),
+        (200, 200, [{"type": "error", "message": "private"}], "request_or_stream_error", 2 * len(DEFAULT_CASES)),
+        (200, 200, [{"type": "done", "stream_timed_out": True}], "stream_timeout", 2 * len(DEFAULT_CASES)),
+        (200, 200, [{"type": "delta", "content": "private"}], "missing_done", 2 * len(DEFAULT_CASES)),
+        (200, 200, [{"type": "done", "final_output": "  "}], "empty_reply", 2 * len(DEFAULT_CASES)),
+        (200, 200, [{"type": "done", "final_output": "private"}], None, 2 * len(DEFAULT_CASES)),
+    ],
+)
+def test_ci_reports_only_safe_fields(monkeypatch, tmp_path, capsys, session_status, chat_status,
+                                    events, expected, call_count):
+    monkeypatch.setenv("OPENCMO_WEB_TOKEN", "private")
+    calls = []
+
+    def send(_adapter, request, **_kwargs):
+        calls.append(request)
+        response = requests.Response()
+        response.url = request.url
+        response.request = request
+        response.encoding = "utf-8"
+        response._content_consumed = True
+        if request.url.endswith("/chat/sessions"):
+            response.status_code = session_status
+            response._content = b'{"session_id":"private"}'
+            if session_status == 302:
+                response.headers["Location"] = "https://redirect.invalid/"
+        else:
+            response.status_code = chat_status
+            case = DEFAULT_CASES[len(calls) // 2 - 1]
+            data = [{"type": "agent", "name": case.expected_agent}, *events]
+            response._content = "\n".join("data: " + json.dumps(event) for event in data).encode()
+        return response
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
+    path = tmp_path / "summary.md"
+    assert main(["--project-id", "36", "--ci-summary", str(path)]) == int(expected is not None)
+    output = capsys.readouterr()
+    report = path.read_text()
+    assert "private" not in output.out + output.err + report
+    rows = [json.loads(line) for line in output.out.splitlines()]
+    assert [r["platform"] for r in rows] == [c.platform for c in DEFAULT_CASES]
+    assert rows[0]["error"] == expected
+    assert all("final_preview" not in row for row in rows)
+    assert len(calls) == call_count
+    if call_count <= 2:
+        assert all(row["error"] == "skipped_after_access_denied" for row in rows[1:])
+        assert "Access denied" in report
+    assert f"{0 if expected else len(DEFAULT_CASES)}/{len(DEFAULT_CASES)} passed" in report
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="workflow runs on Ubuntu")
+@pytest.mark.parametrize(("url", "exit_code"), [("https://unexpected.invalid", 2), ("https://test.invalid", 42)])
+def test_workflow_rejects_other_hosts_and_preserves_script_failure(tmp_path, url, exit_code):
+    workflow = (Path(__file__).parents[1] / ".github/workflows/prod-chat-regression.yml").read_text()
+    run_step = workflow.split("- name: Run production platform regression", 1)[1].split("\n      - name:", 1)[0]
+    script = textwrap.dedent(run_step.split("run: |\n", 1)[1])
+    result = subprocess.run(
+        ["bash", "-e", "-c", "python() { echo partial; return 42; }\n" + script],
+        env={
+            "RUNNER_TEMP": str(tmp_path), "DEFAULT_BASE_URL": "https://test.invalid",
+            "BASE_URL": url, "PROJECT_ID": "36", "LOCALE": "zh",
+        },
+        check=False,
+    )
+    assert result.returncode == exit_code
+    assert (tmp_path / "prod-chat-regression.jsonl").exists() == (exit_code == 42)

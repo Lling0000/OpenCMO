@@ -39,6 +39,9 @@ on:
   schedule:
     - cron: "30 3 * * *"
 
+permissions:
+  contents: read
+
 concurrency:
   group: prod-chat-regression
   cancel-in-progress: false
@@ -48,18 +51,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      PYTHONPATH: src
       DEFAULT_BASE_URL: https://www.aidcmo.com/api/v1
       DEFAULT_PROJECT_ID: "36"
       DEFAULT_LOCALE: zh
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -e . requests
+        run: python -m pip install requests
 
       - name: Run production platform regression
         shell: bash
@@ -69,55 +75,37 @@ jobs:
           LOCALE: ${{ inputs.locale || github.event.inputs.locale || env.DEFAULT_LOCALE }}
           OPENCMO_WEB_TOKEN: ${{ secrets.OPENCMO_WEB_TOKEN }}
         run: |
-          # Never send the production credential to a dispatch-supplied host.
-          if [[ "$BASE_URL" != "$DEFAULT_BASE_URL" ]]; then
-            echo '{"platform":"configuration","done":false,"error":"base_url must match the production API URL"}' | tee prod-chat-regression.jsonl
+          set -euo pipefail
+          report="$RUNNER_TEMP/prod-chat-regression.md"
+          rows="$RUNNER_TEMP/prod-chat-regression.jsonl"
+          if [[ "$BASE_URL" != "$DEFAULT_BASE_URL" || ! "$PROJECT_ID" =~ ^[1-9][0-9]*$ || ! "$LOCALE" =~ ^[a-zA-Z][a-zA-Z_-]*$ ]]; then
+            echo 'Invalid production URL, project ID or locale. No requests sent.' > "$report"
             exit 2
           fi
           python -m opencmo.ops.chat_platform_regression \
             --base-url "$BASE_URL" \
             --project-id "$PROJECT_ID" \
             --locale "$LOCALE" \
-            --json \
-            --require-auth \
-            --fail-on-incomplete | tee prod-chat-regression.jsonl
+            --require-auth --fail-on-incomplete \
+            --ci-summary "$report" > "$rows"
+          test -s "$rows"
+          test -s "$report"
 
       - name: Build workflow summary
         if: ${{ always() }}
+        shell: bash
         run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          path = Path("prod-chat-regression.jsonl")
-          rows = []
-          for line in path.read_text().splitlines() if path.is_file() else []:
-              if not line.strip():
-                  continue
-              try:
-                  row = json.loads(line)
-              except json.JSONDecodeError:
-                  continue
-              if isinstance(row, dict) and "platform" in row:
-                  rows.append(row)
-          with Path.cwd().joinpath("summary.md").open("w", encoding="utf-8") as fh:
-              fh.write("## Production Chat Regression\n\n")
-              fh.write("| Platform | Agent | Done | Timeout | Error |\n")
-              fh.write("| --- | --- | --- | --- | --- |\n")
-              if not rows:
-                  fh.write("No valid result rows. Check the regression step log.\n")
-              for row in rows:
-                  error = (row.get("error") or "").replace("\n", " ")[:120]
-                  fh.write(
-                      f"| {row['platform']} | {row.get('agent') or ''} | {row.get('done', False)} | "
-                      f"{row.get('stream_timed_out')} | {error} |\n"
-                  )
-          PY
-          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          report="$RUNNER_TEMP/prod-chat-regression.md"
+          if [[ ! -s "$report" ]]; then
+            echo 'Regression did not finish. Check setup and the regression step.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload regression artifact
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: prod-chat-regression
-          path: prod-chat-regression.jsonl
+          path: ${{ runner.temp }}/prod-chat-regression.jsonl
           if-no-files-found: ignore

@@ -13,6 +13,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable
 
 import requests
@@ -60,6 +61,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--auth-token-env", default="OPENCMO_WEB_TOKEN", help="Environment variable containing the bearer token")
     parser.add_argument("--require-auth", action="store_true", help="Fail before requests when the bearer token is missing")
     parser.add_argument("--fail-on-incomplete", action="store_true", help="Exit non-zero when any case is incomplete")
+    parser.add_argument(
+        "--ci-summary", type=Path, help="Write a strict, authenticated report with only safe JSONL on stdout"
+    )
     return parser.parse_args(argv)
 
 
@@ -116,8 +120,13 @@ def run_case(
             f"{base_url}/chat/sessions",
             json={"project_id": project_id},
             timeout=connect_timeout,
+            allow_redirects=False,
         )
-        session_resp.raise_for_status()
+        if session_resp.status_code >= 300:
+            result["http_status"] = session_resp.status_code
+            session_resp.raise_for_status()
+            result["error"] = f"session_create_failed: HTTP {session_resp.status_code}"
+            return result
         session_id = session_resp.json()["session_id"]
     except Exception as exc:  # noqa: BLE001 - operational script
         result["error"] = f"session_create_failed: {exc}"
@@ -134,6 +143,7 @@ def run_case(
                 "locale": locale,
             },
             stream=True,
+            allow_redirects=False,
             timeout=(connect_timeout, read_timeout),
         )
     except Exception as exc:  # noqa: BLE001 - operational script
@@ -141,7 +151,11 @@ def run_case(
         return result
 
     try:
-        response.raise_for_status()
+        if response.status_code >= 300:
+            result["http_status"] = response.status_code
+            response.raise_for_status()
+            result["error"] = f"chat_request_failed: HTTP {response.status_code}"
+            return result
         for event in _iter_sse_payloads(response):
             event_type = event.get("type")
             if event_type == "agent":
@@ -152,9 +166,10 @@ def run_case(
                     chunks.append(chunk)
             elif event_type == "done":
                 result["done"] = True
+                result["agent"] = event.get("agent_name") or result["agent"]
                 result["stream_timed_out"] = event.get("stream_timed_out")
                 final_output = event.get("final_output") or "".join(chunks)
-                result["final_preview"] = final_output[:300]
+                result["final_preview"] = final_output.strip()[:300]
                 break
             elif event_type == "error":
                 result["error"] = event.get("message") or event.get("detail") or str(event)
@@ -184,6 +199,37 @@ def _emit(result: dict, *, as_json: bool) -> None:
         print()
 
 
+def _failure(result: dict) -> str | None:
+    """Never include server-provided text or exception details in CI output."""
+    if result.get("http_status"):
+        return f"http_{result['http_status']}"
+    if result["error"] is not None:
+        return "request_or_stream_error"
+    if result["stream_timed_out"]:
+        return "stream_timeout"
+    if not result["done"]:
+        return "missing_done"
+    if result["agent"] != result["expected_agent"]:
+        return "unexpected_agent"
+    if not result["final_preview"]:
+        return "empty_reply"
+    return None
+
+
+def _write_summary(path: Path, rows: list[dict]) -> None:
+    passed = sum(row["error"] is None for row in rows)
+    errors = {row["error"] for row in rows}
+    lines = ["## Production Chat Regression", "", f"**{passed}/{len(rows)} passed**", ""]
+    if "authentication_not_configured" in errors:
+        lines += ["No requests sent. Configure the OPENCMO_WEB_TOKEN Actions secret.", ""]
+    elif {"http_401", "http_403"} & errors:
+        lines += ["Access denied. Verify the workspace token and project access before retrying.", ""]
+    lines += ["| Platform | Expected agent | Result |", "| --- | --- | --- |"]
+    for row in rows:
+        lines.append(f"| {row['platform']} | {row['expected_agent']} | {row['error'] or 'passed'} |")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     cases = select_cases(args.platform)
@@ -192,38 +238,53 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     token = os.environ.get(args.auth_token_env, "").strip()
-    if args.require_auth and not token:
+    missing = bool(args.require_auth or args.ci_summary) and not token
+    blocked = "authentication_not_configured" if missing else None
+    rows = []
+    with make_session(token=token) as session:
         for case in cases:
-            _emit({
+            result = {
                 "platform": case.platform, "expected_agent": case.expected_agent,
                 "agent": None, "done": False, "stream_timed_out": None,
-                "error": "authentication_not_configured: required bearer token environment variable is empty",
-                "final_preview": "",
-            }, as_json=args.json)
-        return 2
-    session = make_session(token=token)
-    results = []
-    for case in cases:
-        result = run_case(
-            session,
-            base_url=args.base_url.rstrip("/"),
-            project_id=args.project_id,
-            locale=args.locale,
-            case=case,
-            connect_timeout=args.connect_timeout,
-            read_timeout=args.read_timeout,
-        )
-        results.append(result)
-        _emit(result, as_json=args.json)
+                "error": blocked, "final_preview": "",
+            }
+            if blocked is None:
+                result = run_case(
+                    session,
+                    base_url=args.base_url.rstrip("/"),
+                    project_id=args.project_id,
+                    locale=args.locale,
+                    case=case,
+                    connect_timeout=args.connect_timeout,
+                    read_timeout=args.read_timeout,
+                )
+                if result.get("http_status") in (401, 403):
+                    blocked = "skipped_after_access_denied"
+                error = _failure(result)
+            else:
+                error = blocked
 
-    if args.fail_on_incomplete:
-        failed = [
-            item
-            for item in results
-            if item["agent"] != item["expected_agent"] or not item["done"] or item["error"] or item["stream_timed_out"]
-        ]
-        if failed:
-            return 1
+            # Allowlist fields. Do not log model text, unknown agent names, exception details or credentials.
+            row = {
+                "platform": case.platform,
+                "expected_agent": case.expected_agent,
+                "agent": case.expected_agent if result["agent"] == case.expected_agent else None,
+                "done": result["done"] is True,
+                "stream_timed_out": bool(result["stream_timed_out"]),
+                "error": error,
+            }
+            rows.append(row)
+            if args.ci_summary:
+                print(json.dumps(row), flush=True)
+            else:
+                _emit(result, as_json=args.json)
+
+    if args.ci_summary:
+        _write_summary(args.ci_summary, rows)
+    if missing:
+        return 2
+    if (args.fail_on_incomplete or args.ci_summary) and any(row["error"] for row in rows):
+        return 1
     return 0
 
 
