@@ -26,21 +26,22 @@ async def _research_topic_impl(topic: str, keywords: str) -> str:
     competing_articles = []
     data_points = []
 
-    # Step 1: Search for competing content — try Tavily first, fall back to httpx
+    # Step 1: Search for competing content — try Tavily, then Tapline, fall back to httpx
     search_urls = []
-    tavily_titles: dict[str, str] = {}  # url -> title from Tavily
+    search_titles: dict[str, str] = {}  # url -> title from Tavily or Tapline
     try:
+        from opencmo.tools.tapline_helper import tapline_search
         from opencmo.tools.tavily_helper import tavily_search
 
-        tavily_results = await tavily_search(query, max_results=10)
-        if tavily_results:
-            for tr in tavily_results:
+        search_results = await tavily_search(query, max_results=10) or await tapline_search(query, max_results=10)
+        if search_results:
+            for tr in search_results:
                 if tr.url and "google.com" not in tr.url:
                     search_urls.append(tr.url)
                     if tr.title:
-                        tavily_titles[tr.url] = tr.title
+                        search_titles[tr.url] = tr.title
     except Exception as exc:
-        logger.debug("Tavily import/search failed, falling back to httpx: %s", exc)
+        logger.debug("Tavily/Tapline import/search failed, falling back to httpx: %s", exc)
 
     if not search_urls:
         try:
@@ -69,15 +70,15 @@ async def _research_topic_impl(topic: str, keywords: str) -> str:
         except Exception as exc:
             logger.warning("Search failed: %s", exc)
 
-    # Step 2: Crawl top 2 articles for full content (Tavily titles used as fallback)
+    # Step 2: Crawl top 2 articles for full content (search titles used as fallback)
     crawl_urls = search_urls[:5]  # try up to 5, take first 2 that succeed
     crawled = 0
     for url in crawl_urls:
         if crawled >= 2:
             break
 
-        # Use Tavily title + snippet for metadata; still crawl for full content
-        tavily_title = tavily_titles.get(url, "")
+        # Use search title + snippet for metadata; still crawl for full content
+        search_title = search_titles.get(url, "")
 
         try:
             from opencmo.tools.crawl import fetch_url_content
@@ -108,7 +109,7 @@ async def _research_topic_impl(topic: str, keywords: str) -> str:
                     break
 
             competing_articles.append({
-                "title": title or tavily_title or url,
+                "title": title or search_title or url,
                 "url": url,
                 "key_points": key_points,
                 "excerpt": text[:500],
