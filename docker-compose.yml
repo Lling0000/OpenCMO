@@ -1,16 +1,53 @@
+# For the newyork reverse proxy, set OPENCMO_HOST_PORT=8081 in .env.
 services:
   opencmo:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: opencmo:latest
+    container_name: opencmo
+
+    # Bind to localhost only — nginx-on-host proxies in. Never expose
+    # the container port directly to the internet.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${OPENCMO_HOST_PORT:-8080}:8081"
+
+    # Retain the existing named volume on upgrades. For a systemd migration
+    # set OPENCMO_DATA_MOUNT=./data after copying and checking the database.
     volumes:
-      - opencmo_data:/data
+      - "${OPENCMO_DATA_MOUNT:-opencmo_data}:/data"
+
+    # All secrets and provider config flow through .env on the host.
     env_file:
       - .env
+
+    # Belt and suspenders: respect any port override from .env, but
+    # the Dockerfile default of 8081 already matches nginx.
     environment:
       OPENCMO_QDRANT_URL: http://qdrant:6333
       OPENCMO_QDRANT_API_KEY: ${OPENCMO_QDRANT_API_KEY:-}
+      OPENCMO_WEB_HOST: "0.0.0.0"
+      OPENCMO_WEB_PORT: "8081"
+
     restart: unless-stopped
+
+    # Surface the container's own healthcheck to docker so `docker ps`
+    # shows (healthy)/(unhealthy) and `restart: unless-stopped` kicks in
+    # if uvicorn wedges.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8081/api/v1/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+    # Cap log volume — uvicorn is chatty under load and the default
+    # json-file driver has no rotation, which has bitten servers before.
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   qdrant:
     image: qdrant/qdrant:v1.19.1
