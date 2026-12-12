@@ -5,7 +5,13 @@ on:
     secrets:
       OPENCMO_WEB_TOKEN:
         description: "Production workspace bearer token"
-        required: true
+        required: false
+      OPENCMO_REGRESSION_EMAIL:
+        description: "Email of the dedicated test account"
+        required: false
+      OPENCMO_REGRESSION_PASSWORD:
+        description: "Password of the dedicated test account"
+        required: false
     inputs:
       base_url:
         description: "Production API base URL"
@@ -71,9 +77,11 @@ jobs:
         shell: bash
         env:
           BASE_URL: ${{ inputs.base_url || github.event.inputs.base_url || env.DEFAULT_BASE_URL }}
-          PROJECT_ID: ${{ inputs.project_id || github.event.inputs.project_id || env.DEFAULT_PROJECT_ID }}
+          PROJECT_ID: ${{ inputs.project_id || github.event.inputs.project_id || vars.OPENCMO_REGRESSION_PROJECT_ID || env.DEFAULT_PROJECT_ID }}
           LOCALE: ${{ inputs.locale || github.event.inputs.locale || env.DEFAULT_LOCALE }}
           OPENCMO_WEB_TOKEN: ${{ secrets.OPENCMO_WEB_TOKEN }}
+          OPENCMO_REGRESSION_EMAIL: ${{ secrets.OPENCMO_REGRESSION_EMAIL }}
+          OPENCMO_REGRESSION_PASSWORD: ${{ secrets.OPENCMO_REGRESSION_PASSWORD }}
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/prod-chat-regression.md"

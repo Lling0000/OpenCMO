@@ -210,3 +210,66 @@ def test_workflow_rejects_other_hosts_and_preserves_script_failure(tmp_path, url
     )
     assert result.returncode == exit_code
     assert (tmp_path / "prod-chat-regression.jsonl").exists() == (exit_code == 42)
+
+
+@pytest.fixture(autouse=True)
+def isolated_auth_environment(monkeypatch):
+    for name in ("OPENCMO_REGRESSION_EMAIL", "OPENCMO_REGRESSION_PASSWORD", "OPENCMO_WEB_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize("scenario, code, count", [
+    ("ok", 0, 2 * len(DEFAULT_CASES) + 2),
+    ("bad_login", 1, 1), ("no_session", 1, 1), ("admin", 1, 2),
+    ("logout_failure", 1, 2 * len(DEFAULT_CASES) + 2),
+    ("partial_config", 2, 0), ("ambiguous", 2, 0), ("other_host", 1, 0),
+])
+def test_dedicated_account_isolated(monkeypatch, tmp_path, capsys, scenario, code, count):
+    monkeypatch.setenv("OPENCMO_REGRESSION_EMAIL", "private@example.invalid")
+    if scenario != "partial_config":
+        monkeypatch.setenv("OPENCMO_REGRESSION_PASSWORD", "private-test")
+    if scenario == "ambiguous":
+        monkeypatch.setenv("OPENCMO_WEB_TOKEN", "private-token")
+    calls = []
+
+    def post(session, url, **kwargs):
+        calls.append(url)
+        assert kwargs["allow_redirects"] is False
+        assert "Authorization" not in session.headers
+        assert url.startswith("https://www.aidcmo.com/api/v1/")
+        response = requests.Response()
+        response.status_code = 200
+        response.encoding = "utf-8"
+        response._content_consumed = True
+        if url.endswith("/auth/login"):
+            assert kwargs["json"] == {"email": "private@example.invalid", "password": "private-test"}
+            if scenario == "bad_login":
+                response.status_code = 401
+            elif scenario != "no_session":
+                session.cookies.set("opencmo_session", "private-cookie")
+            response._content = json.dumps({"authenticated": True, "is_admin": scenario == "admin"}).encode()
+        elif url.endswith("/auth/logout"):
+            response.status_code = 500 if scenario == "logout_failure" else 200
+            response._content = b'{"ok": true}'
+        elif url.endswith("/chat/sessions"):
+            assert session.cookies.get("opencmo_session") == "private-cookie"
+            response._content = b'{"session_id": "private-session"}'
+        else:
+            assert url.endswith("/chat")
+            case = DEFAULT_CASES[(len(calls) - 3) // 2]
+            events = [{"type": "agent", "name": case.expected_agent}, {"type": "done", "final_output": "private-output"}]
+            response._content = "\n".join("data: " + json.dumps(event) for event in events).encode()
+        return response
+
+    monkeypatch.setattr(requests.Session, "post", post)
+    path = tmp_path / "summary.md"
+    args = ["--project-id", "36", "--ci-summary", str(path)]
+    if scenario == "other_host":
+        args.extend(["--base-url", "https://unexpected.invalid"])
+    assert main(args) == code
+    assert len(calls) == count
+    if count > 1:
+        assert calls[-1].endswith("/auth/logout")
+    captured = capsys.readouterr()
+    assert "private" not in (captured.out + captured.err + path.read_text())
+    assert len(captured.out.splitlines()) == len(DEFAULT_CASES)

@@ -59,7 +59,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--platform", action="append", help="Run only the named platform(s)")
     parser.add_argument("--json", action="store_true", help="Emit JSON lines only")
     parser.add_argument("--auth-token-env", default="OPENCMO_WEB_TOKEN", help="Environment variable containing the bearer token")
-    parser.add_argument("--require-auth", action="store_true", help="Fail before requests when the bearer token is missing")
+    parser.add_argument("--require-auth", action="store_true", help="Fail before requests when regression credentials are missing")
     parser.add_argument("--fail-on-incomplete", action="store_true", help="Exit non-zero when any case is incomplete")
     parser.add_argument(
         "--ci-summary", type=Path, help="Write a strict, authenticated report with only safe JSONL on stdout"
@@ -76,7 +76,7 @@ def select_cases(platform_filters: list[str] | None) -> list[PlatformCase]:
 
 def make_session(session: requests.Session | None = None, *, token: str = "") -> requests.Session:
     sess = session or requests.Session()
-    retry = Retry(total=2, backoff_factor=1, status_forcelist=[502, 503, 504], allowed_methods=None)
+    retry = Retry(total=2, backoff_factor=1, status_forcelist=[502, 503, 504], allowed_methods=frozenset({"GET", "HEAD"}))
     adapter = HTTPAdapter(max_retries=retry)
     sess.mount("http://", adapter)
     sess.mount("https://", adapter)
@@ -211,7 +211,7 @@ def _failure(result: dict) -> str | None:
         return "missing_done"
     if result["agent"] != result["expected_agent"]:
         return "unexpected_agent"
-    if not result["final_preview"]:
+    if not result["final_preview"].strip():
         return "empty_reply"
     return None
 
@@ -221,13 +221,42 @@ def _write_summary(path: Path, rows: list[dict]) -> None:
     errors = {row["error"] for row in rows}
     lines = ["## Production Chat Regression", "", f"**{passed}/{len(rows)} passed**", ""]
     if "authentication_not_configured" in errors:
-        lines += ["No requests sent. Configure the OPENCMO_WEB_TOKEN Actions secret.", ""]
+        lines += ["No requests sent. Configure a dedicated regression account or OPENCMO_WEB_TOKEN.", ""]
     elif {"http_401", "http_403"} & errors:
-        lines += ["Access denied. Verify the workspace token and project access before retrying.", ""]
+        lines += ["Access denied. Verify the regression account or workspace token and project access before retrying.", ""]
     lines += ["| Platform | Expected agent | Result |", "| --- | --- | --- |"]
     for row in rows:
         lines.append(f"| {row['platform']} | {row['expected_agent']} | {row['error'] or 'passed'} |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _account_login(session: requests.Session, base: str, timeout: float, email: str, password: str) -> str | None:
+    """Use the normal application login. Never include response text in reports."""
+    if base != "https://www.aidcmo.com/api/v1":
+        return "account_origin_not_allowed"
+    try:
+        response = session.post(
+            f"{base}/auth/login", json={"email": email, "password": password},
+            timeout=timeout, allow_redirects=False,
+        )
+        if response.status_code != 200:
+            return f"login_http_{response.status_code}"
+        info = response.json()
+        if not isinstance(info, dict) or info.get("authenticated") is not True or not session.cookies.get("opencmo_session"):
+            return "login_session_missing"
+        if info.get("is_admin") is not False:
+            return "non_admin_account_required"
+    except (requests.RequestException, ValueError, RuntimeError):
+        return "login_failed"
+    return None
+
+
+def _account_logout(session: requests.Session, base: str, timeout: float) -> bool:
+    try:
+        response = session.post(f"{base}/auth/logout", timeout=timeout, allow_redirects=False)
+        return response.status_code == 200 and response.json().get("ok") is True
+    except (requests.RequestException, ValueError, AttributeError):
+        return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -238,51 +267,74 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     token = os.environ.get(args.auth_token_env, "").strip()
-    missing = bool(args.require_auth or args.ci_summary) and not token
-    blocked = "authentication_not_configured" if missing else None
+    email = os.environ.get("OPENCMO_REGRESSION_EMAIL", "").strip()
+    password = os.environ.get("OPENCMO_REGRESSION_PASSWORD", "")
+    use_account = bool(email or password)
+    base = args.base_url.rstrip("/")
+    blocked = None
+    if use_account and (token or not email or not password.strip()):
+        blocked = "invalid_auth_configuration"
+    elif (args.require_auth or args.ci_summary) and not (token or use_account):
+        blocked = "authentication_not_configured"
+    missing = blocked is not None
     rows = []
+    logout_failed = False
     with make_session(token=token) as session:
-        for case in cases:
-            result = {
-                "platform": case.platform, "expected_agent": case.expected_agent,
-                "agent": None, "done": False, "stream_timed_out": None,
-                "error": blocked, "final_preview": "",
-            }
-            if blocked is None:
-                result = run_case(
-                    session,
-                    base_url=args.base_url.rstrip("/"),
-                    project_id=args.project_id,
-                    locale=args.locale,
-                    case=case,
-                    connect_timeout=args.connect_timeout,
-                    read_timeout=args.read_timeout,
-                )
-                if result.get("http_status") in (401, 403):
-                    blocked = "skipped_after_access_denied"
-                error = _failure(result)
-            else:
-                error = blocked
+        if use_account and not blocked:
+            blocked = _account_login(session, base, args.connect_timeout, email, password)
+        try:
+            for case in cases:
+                result = {
+                    "platform": case.platform, "expected_agent": case.expected_agent,
+                    "agent": None, "done": False, "stream_timed_out": None,
+                    "error": blocked, "final_preview": "",
+                }
+                if blocked is None:
+                    result = run_case(
+                        session,
+                        base_url=args.base_url.rstrip("/"),
+                        project_id=args.project_id,
+                        locale=args.locale,
+                        case=case,
+                        connect_timeout=args.connect_timeout,
+                        read_timeout=args.read_timeout,
+                    )
+                    if result.get("http_status") in (401, 403):
+                        blocked = "skipped_after_access_denied"
+                    error = _failure(result)
+                else:
+                    error = blocked
 
-            # Allowlist fields. Do not log model text, unknown agent names, exception details or credentials.
-            row = {
-                "platform": case.platform,
-                "expected_agent": case.expected_agent,
-                "agent": case.expected_agent if result["agent"] == case.expected_agent else None,
-                "done": result["done"] is True,
-                "stream_timed_out": bool(result["stream_timed_out"]),
-                "error": error,
-            }
-            rows.append(row)
-            if args.ci_summary:
-                print(json.dumps(row), flush=True)
-            else:
-                _emit(result, as_json=args.json)
+                # Allowlist fields. Do not log model text, unknown agent names, exception details or credentials.
+                row = {
+                    "platform": case.platform,
+                    "expected_agent": case.expected_agent,
+                    "agent": case.expected_agent if result["agent"] == case.expected_agent else None,
+                    "done": result["done"] is True,
+                    "stream_timed_out": bool(result["stream_timed_out"]),
+                    "error": error,
+                }
+                rows.append(row)
+                if args.ci_summary:
+                    print(json.dumps(row), flush=True)
+                else:
+                    _emit(result, as_json=args.json)
+        finally:
+            if use_account and "opencmo_session" in session.cookies:
+                logout_failed = not _account_logout(session, base, args.connect_timeout)
 
     if args.ci_summary:
         _write_summary(args.ci_summary, rows)
+    if logout_failed:
+        print("Regression account logout failed.", file=sys.stderr)
+        if args.ci_summary:
+            with args.ci_summary.open("a", encoding="utf-8") as report:
+                report.write("\nSession cleanup failed. Check the regression account.\n")
+        return 1
     if missing:
         return 2
+    if use_account and blocked and not blocked.startswith("skipped_"):
+        return 1
     if (args.fail_on_incomplete or args.ci_summary) and any(row["error"] for row in rows):
         return 1
     return 0
