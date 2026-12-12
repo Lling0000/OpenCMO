@@ -80,6 +80,13 @@ def _signup(client: TestClient, email: str, password: str = "password123") -> di
     return payload
 
 
+def _switch_session(client: TestClient, token: str | None) -> None:
+    # A domainless cookie can coexist with the session issued for the test host.
+    assert token, "Expected a session cookie after authentication"
+    client.cookies.clear()
+    client.cookies.set(storage.SESSION_COOKIE_NAME, token)
+
+
 def _seed_admin(client: TestClient, email: str = "admin@example.test", password: str = "password123") -> dict:
     """Activate the bootstrapped admin user and log in.
 
@@ -194,12 +201,12 @@ def test_project_list_and_detail_are_account_isolated(trial_db):
 
         project_id = asyncio.run(storage.ensure_project("Private A", "https://a.example.test", "testing", account_id=account_a))
 
-        client.cookies.set("opencmo_session", cookie_a)
+        _switch_session(client, cookie_a)
         projects_a = client.get("/api/v1/projects")
         assert projects_a.status_code == 200
         assert [item["id"] for item in projects_a.json()] == [project_id]
 
-        client.cookies.set("opencmo_session", cookie_b)
+        _switch_session(client, cookie_b)
         projects_b = client.get("/api/v1/projects")
         assert projects_b.status_code == 200
         assert projects_b.json() == []
@@ -225,8 +232,6 @@ def test_chat_context_and_sessions_are_account_isolated(trial_db):
         assert [item["id"] for item in client.get("/api/v1/chat/sessions").json()] == [session_id]
 
         _signup(client, "chat-b@example.test")
-        cookie_b = client.cookies.get("opencmo_session")
-        client.cookies.set("opencmo_session", cookie_b)
 
         assert client.get(f"/api/v1/chat/context/{project_a}").status_code == 404
         assert client.post("/api/v1/chat/sessions", json={"project_id": project_a}).status_code == 404
@@ -234,7 +239,7 @@ def test_chat_context_and_sessions_are_account_isolated(trial_db):
         assert client.get(f"/api/v1/chat/sessions/{session_id}/messages").status_code == 404
         assert client.post("/api/v1/chat", json={"session_id": session_id, "message": "hello"}).status_code == 404
 
-        client.cookies.set("opencmo_session", cookie_a)
+        _switch_session(client, cookie_a)
         assert [item["id"] for item in client.get("/api/v1/chat/sessions").json()] == [session_id]
 
 
@@ -257,8 +262,6 @@ def test_project_object_id_routes_are_account_isolated(trial_db):
         )
 
         _signup(client, "objects-b@example.test")
-        cookie_b = client.cookies.get("opencmo_session")
-        client.cookies.set("opencmo_session", cookie_b)
 
         assert client.get(f"/api/v1/campaigns/{campaign['id']}").status_code == 404
         assert client.delete(f"/api/v1/keywords/{keyword_id}").status_code == 404
@@ -268,7 +271,7 @@ def test_project_object_id_routes_are_account_isolated(trial_db):
         assert client.delete(f"/api/v1/manual-tracking/{tracking_id}").status_code == 404
         assert client.get(f"/api/v1/blog/drafts/{draft['id']}").status_code == 404
 
-        client.cookies.set("opencmo_session", cookie_a)
+        _switch_session(client, cookie_a)
         assert client.get(f"/api/v1/campaigns/{campaign['id']}").status_code == 200
         assert client.get(f"/api/v1/competitors/{competitor_id}/keywords").status_code == 200
         assert client.get(f"/api/v1/blog/drafts/{draft['id']}").status_code == 200
@@ -320,9 +323,9 @@ def test_legacy_project_global_unique_is_reconciled(tmp_path, monkeypatch):
             )
 
             assert project_a != project_b
-            client.cookies.set("opencmo_session", cookie_a)
+            _switch_session(client, cookie_a)
             assert [item["id"] for item in client.get("/api/v1/projects").json()] == [project_a]
-            client.cookies.set("opencmo_session", cookie_b)
+            _switch_session(client, cookie_b)
             assert [item["id"] for item in client.get("/api/v1/projects").json()] == [project_b]
     web_app._AUTH_RATE_BUCKETS.clear()
 
@@ -332,13 +335,10 @@ def test_admin_summary_requires_admin(trial_db):
         _seed_admin(client)
         admin_cookie = client.cookies.get("opencmo_session")
         _signup(client, "normal@example.test")
-        user_cookie = client.cookies.get("opencmo_session")
-
-        client.cookies.set("opencmo_session", user_cookie)
         denied = client.get("/api/v1/admin/summary")
         assert denied.status_code == 403
 
-        client.cookies.set("opencmo_session", admin_cookie)
+        _switch_session(client, admin_cookie)
         summary = client.get("/api/v1/admin/summary")
         assert summary.status_code == 200
         data = summary.json()
@@ -354,7 +354,7 @@ def test_admin_account_actions_update_and_disable_access(trial_db):
         user_cookie = client.cookies.get("opencmo_session")
         account_id = user_payload["account"]["id"]
 
-        client.cookies.set("opencmo_session", admin_cookie)
+        _switch_session(client, admin_cookie)
         quota = client.post(
             f"/api/v1/admin/accounts/{account_id}/quota",
             json={"max_projects": 7, "daily_scan_limit": 8, "monthly_report_limit": 9},
@@ -372,7 +372,7 @@ def test_admin_account_actions_update_and_disable_access(trial_db):
         assert account["daily_scan_limit"] == 8
         assert account["monthly_report_limit"] == 9
 
-        client.cookies.set("opencmo_session", user_cookie)
+        _switch_session(client, user_cookie)
         assert client.get("/api/v1/projects").status_code == 401
 
 

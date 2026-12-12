@@ -40,3 +40,12 @@ def test_cache_round_trip_requires_opt_in(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENCMO_DEEP_SEARCH_CACHE", "1")
     trace.set_cached("web_search", "search", payload, "cached result")
     assert trace.get_cached("web_search", "search", payload) == "cached result"
+
+
+def test_search_trace_is_opt_in(tmp_path, monkeypatch):
+    import opencmo.tools.deep_search_trace as trace
+
+    monkeypatch.delenv("OPENCMO_DEEP_SEARCH_TRACE", raising=False)
+    monkeypatch.setenv("OPENCMO_DEEP_SEARCH_DIR", str(tmp_path))
+    trace.record_trace(tool="web_search", action="search", payload={"query": "private"})
+    assert not trace.trace_path().exists()

@@ -5,6 +5,8 @@ import os
 import pytest
 
 EXTERNAL_PROVIDER_KEYS = (
+    "TAPLINE_API_KEY",
+    "OPENCMO_SEARCH_PROVIDER",
     "TAVILY_API_KEY",
     "TAVILY_MCP_URL",
     "TAVILY_MCP_TOKEN",

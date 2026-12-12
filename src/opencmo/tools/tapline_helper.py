@@ -60,5 +60,5 @@ async def tapline_search(query: str, *, max_results: int = 5) -> list[TaplineRes
         return results[:max_results] or None
 
     except Exception as exc:
-        logger.warning("Tapline search failed for %r: %s", query, exc)
+        logger.warning("Tapline search failed (%s)", type(exc).__name__)
         return None

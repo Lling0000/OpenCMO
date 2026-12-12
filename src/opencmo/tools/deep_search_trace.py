@@ -10,16 +10,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-
 DEFAULT_PREVIEW_CHARS = 600
 
 
-def _is_disabled(value: str | None) -> bool:
-    return (value or "").strip().lower() in {"0", "false", "off", "no"}
-
-
 def tracing_enabled() -> bool:
-    return not _is_disabled(os.getenv("OPENCMO_DEEP_SEARCH_TRACE"))
+    # Queries, URLs and previews can contain private workspace information.
+    return os.getenv("OPENCMO_DEEP_SEARCH_TRACE", "").strip().lower() in {"1", "true", "on", "yes"}
 
 
 def cache_enabled() -> bool:
@@ -92,7 +88,7 @@ def record_trace(
         return event
 
     path = trace_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
     return event
@@ -124,7 +120,7 @@ def set_cached(tool: str, action: str, payload: dict[str, Any], value: Any) -> N
     if not cache_enabled():
         return
     path = cache_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     data = _load_cache()
     data[cache_key(tool, action, payload)] = {
         "stored_at": time.time(),

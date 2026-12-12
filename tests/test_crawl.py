@@ -94,8 +94,8 @@ async def test_fetch_url_content_falls_back_to_html_metadata_when_markdown_is_em
 @pytest.mark.asyncio
 async def test_fetch_url_content_uses_deep_search_cache(tmp_path, monkeypatch):
     """Shared content fetch should reuse opt-in deep-search cache entries."""
-    from opencmo.tools import crawl as crawl_module
     import opencmo.tools.deep_search_trace as trace
+    from opencmo.tools import crawl as crawl_module
 
     monkeypatch.setenv("OPENCMO_DEEP_SEARCH_CACHE", "1")
     monkeypatch.setenv("OPENCMO_DEEP_SEARCH_TRACE", "1")

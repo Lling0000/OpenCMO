@@ -1,8 +1,8 @@
 """Tests for the debuggable deep-search planning loop."""
 
+import importlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-import importlib
 
 import pytest
 
