@@ -30,8 +30,12 @@ async def web_search(query: str) -> str:
         except Exception:
             logger.warning("Parallel web search failed", exc_info=True)
             return "Parallel web search failed. Please try again later."
+    if provider == "webrouter":
+        from opencmo.tools.webrouter_search import webrouter_search
+
+        return await webrouter_search(query)
     if provider != "auto":
-        return "Unknown OPENCMO_SEARCH_PROVIDER. Choose auto, parallel, or none."
+        return "Unknown OPENCMO_SEARCH_PROVIDER. Choose auto, parallel, webrouter, or none."
 
     payload = {"query": query, "max_results": 5}
     cached = get_cached("web_search", "search", payload)

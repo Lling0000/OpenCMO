@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: pip install -e ".[all]" ruff pytest pytest-asyncio
+        run: pip install -e ".[all,webrouter]" ruff pytest pytest-asyncio
       - name: Ruff lint
         run: ruff check src/ tests/
       - name: Run tests
