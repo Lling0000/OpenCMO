@@ -81,8 +81,28 @@ Queries are sent to Parallel, and source URLs and excerpts are returned to the a
 Requests have a 30-second overall timeout; failures are returned to the agent without
 switching providers.
 
-Leave the setting unset or use `auto` to keep the existing Tavily, OpenAI and Google
-scraping fallback chain. Existing Tavily credentials continue to work in `auto` mode.
+To enable keyless fallback across search providers, install the [WebRouter](https://github.com/Nimbleway/webrouter)
+extra on Python 3.11 or newer and select it in `.env`:
+
+```bash
+pip install -e ".[webrouter]"
+```
+
+```dotenv
+OPENCMO_SEARCH_PROVIDER=webrouter
+```
+
+For Docker Compose, also set `OPENCMO_INSTALL_WEBROUTER=1` in `.env` and rebuild
+with `docker compose up -d --build opencmo`. The build uses Python 3.12.
+
+WebRouter sends the agent's query to the anonymous You.com, Exa, and Parallel search
+endpoints in that order, moving on after a provider error or empty reply. It returns
+up to five source links with excerpts under a 30-second search deadline. This mode
+uses no API keys and gives the agent a failure if the chain is unavailable.
+See the [WebRouter documentation](https://docs.webrouter.net/) for details.
+
+Leave the setting unset or use `auto` to keep the existing Tavily, Tapline, OpenAI
+and Google scraping fallback chain. Existing Tavily credentials continue to work in `auto` mode.
 Use `none` to disable this agent tool. This setting only controls the agents'
 `web_search` tool; SERP tracking, community scans and page
 crawling retain their own integrations.

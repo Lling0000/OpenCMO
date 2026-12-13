@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        OPENCMO_INSTALL_WEBROUTER: "${OPENCMO_INSTALL_WEBROUTER:-0}"
     image: opencmo:latest
     container_name: opencmo
 
