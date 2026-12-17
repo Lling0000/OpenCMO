@@ -399,6 +399,50 @@ async def test_cloro_provider_ranking(monkeypatch):
     assert result.error is None
 
 
+@pytest.mark.asyncio
+async def test_cloro_provider_uses_infinite_scroll_past_page_3():
+    """More than 30 results needs the phone SERP with infiniteScroll; desktop stops at page 3."""
+    from opencmo import llm
+    from opencmo.tools.serp_tracker import CloroSerpProvider
+
+    calls: list = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"success": True, "result": {"organicResults": []}}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            calls.append(json)
+            return FakeResponse()
+
+    token = llm.set_request_keys({"CLORO_API_KEY": "byok-cloro"})
+    try:
+        with patch("httpx.AsyncClient", FakeClient):
+            await CloroSerpProvider().check_ranking("web scraping", "example.com", num_results=30)
+            await CloroSerpProvider().check_ranking("web scraping", "example.com", num_results=50)
+            await CloroSerpProvider().check_ranking("web scraping", "example.com", num_results=150)
+    finally:
+        llm.reset_request_keys(token)
+
+    assert calls[0] == {"query": "web scraping", "country": "US", "pages": 3}
+    assert calls[1] == {
+        "query": "web scraping", "country": "US", "pages": 5, "device": "mobile", "infiniteScroll": True,
+    }
+    assert calls[2]["pages"] == 10 and calls[2]["infiniteScroll"] is True
+
+
 def test_cloro_provider_disabled_without_key():
     from opencmo.tools.serp_tracker import CloroSerpProvider
 

@@ -247,6 +247,11 @@ class CloroSerpProvider(SerpProvider):
 
     Cost: 5 credits for the first page of 10 results, plus 2 credits for each
     additional page.
+
+    Google asks for sign-in on result pages 4 and later, so the API accepts
+    at most 3 pages on desktop. For more than 30 results, the provider uses
+    the phone SERP with infiniteScroll, which returns up to 10 pages as one
+    page. Then position counts on from 1, so the rank stays one number.
     """
 
     name = "cloro"
@@ -266,11 +271,16 @@ class CloroSerpProvider(SerpProvider):
             from opencmo import llm
 
             pages = min(max((num_results + 9) // 10, 1), 10)
+            body = {"query": keyword, "country": llm.get_key("CLORO_COUNTRY") or "US", "pages": pages}
+            if pages > 3:
+                # Desktop stops at page 3. Get the deeper results from the phone SERP.
+                body["device"] = "mobile"
+                body["infiniteScroll"] = True
             async with httpx.AsyncClient(timeout=180) as client:
                 resp = await client.post(
                     "https://api.cloro.dev/v1/monitor/google",
                     headers={"Authorization": f"Bearer {llm.get_key('CLORO_API_KEY')}"},
-                    json={"query": keyword, "country": llm.get_key("CLORO_COUNTRY") or "US", "pages": pages},
+                    json=body,
                 )
             data = resp.json()
             if resp.status_code >= 400 or not data.get("success"):
