@@ -25,9 +25,14 @@ try:
     from mcp.server.fastmcp import FastMCP
 
     _HAS_MCP = True
-except ImportError:  # pragma: no cover - optional dependency
-    FastMCP = None  # type: ignore[assignment,misc]
-    _HAS_MCP = False
+except ImportError:
+    try:
+        from mcp.server.mcpserver import MCPServer as FastMCP  # mcp v2 fallback
+
+        _HAS_MCP = True
+    except ImportError:  # pragma: no cover - optional dependency
+        FastMCP = None  # type: ignore[assignment,misc]
+        _HAS_MCP = False
 
 mcp = FastMCP("opencmo") if _HAS_MCP else None
 
