@@ -80,7 +80,7 @@ export function KnowledgePage() {
     status === "ready" ? "knowledge.ready" : status === "failed" ? "knowledge.failed" : status === "cancelled" ? "knowledge.cancelled" : status === "indexing" ? "knowledge.indexing" : "knowledge.queued";
 
   return <div>
-    {project.data && <><ProjectHeader project={project.data.project} isPaused={project.data.is_paused} /><ProjectTabs projectId={projectId} /></>}
+    {project.data && <><ProjectHeader project={project.data.project} summary={project.data} /><ProjectTabs projectId={projectId} /></>}
     <header className="mb-6 flex items-start gap-3">
       <div className="rounded-2xl bg-blue-50 p-3 text-blue-700"><BookOpen size={24} /></div>
       <div><h1 className="text-2xl font-semibold tracking-tight">{t("knowledge.title")}</h1>

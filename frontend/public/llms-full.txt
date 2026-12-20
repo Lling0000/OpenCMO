@@ -38,8 +38,9 @@ OpenCMO unifies five connected stages in one loop:
 - **Gemini / Google AI Mode** (`Google-Extended` — closely tied to Google Knowledge Graph, Schema.org entities, and Top-10 SERP)
 
 ### China AI Search Engines
-- **DeepSeek** (open-source ecosystems, GitHub repositories, Chinese technical benchmarks)
 - **Doubao / 豆包** (`Bytespider` index, vertical media, structured Q&A)
+- **DeepSeek** (open-source ecosystems, GitHub repositories, Chinese technical benchmarks)
+- **Qwen / 通义千问** (Alibaba ecosystem content, Chinese encyclopedia, vertical product reviews)
 - **Kimi** (long-form Chinese guides, Zhihu/Juejin, live web retrieval)
 
 ### Community & Developer Citation Surfaces

@@ -65,11 +65,11 @@ export function ContentPage() {
   if (summaryError) return <ErrorAlert message={summaryError.message} />;
   if (!summary) return <ErrorAlert message={t("common.projectNotFound")} />;
 
-  const { project, is_paused } = summary;
+  const { project } = summary;
 
   return (
     <div>
-      <ProjectHeader project={project} isPaused={is_paused} />
+      <ProjectHeader project={project} summary={summary} />
       <ProjectTabs projectId={projectId} />
 
       <div className="space-y-6">

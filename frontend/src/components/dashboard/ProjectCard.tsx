@@ -84,11 +84,13 @@ export function ProjectCard({ project }: { project: Project }) {
               </div>
             </div>
           </div>
-          <div className="ml-3 flex items-center gap-2 shrink-0">
-            <span className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-medium tracking-wider text-slate-500 uppercase">
-              {project.category === "auto" ? t("project.categoryAuto") : project.category}
-            </span>
-          </div>
+          {project.category && project.category !== "auto" && (
+            <div className="ml-3 flex items-center gap-2 shrink-0">
+              <span className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-medium tracking-wider text-slate-500 uppercase">
+                {project.category}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">

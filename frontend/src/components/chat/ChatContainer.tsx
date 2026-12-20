@@ -66,6 +66,7 @@ export function ChatContainer({
   projectId,
   projectContext,
   compact = false,
+  focusSignal,
 }: {
   messages: ChatMessage[];
   isStreaming: boolean;
@@ -75,33 +76,68 @@ export function ChatContainer({
   projectId: number | null;
   projectContext?: ChatProjectContext | null;
   compact?: boolean;
+  focusSignal?: number;
 }) {
   const { t } = useI18n();
   const projectName = projectContext?.project.brand_name ?? null;
   const [ragMode, setRagMode] = useState(() => localStorage.getItem("opencmo_rag_mode") || "auto");
 
+  const ragOptions: Array<{ value: string; label: string }> = [
+    { value: "auto", label: t("knowledge.auto") },
+    { value: "only", label: t("knowledge.only") },
+    { value: "off", label: t("knowledge.off") },
+  ];
+
+  const handleRagChange = (next: string) => {
+    setRagMode(next);
+    localStorage.setItem("opencmo_rag_mode", next);
+  };
+
   return (
-    <div className="flex flex-1 min-h-0 flex-col">
-      {/* Agent badge */}
-      <label className="mb-3 flex items-center gap-2 text-xs text-slate-500">
-        {t("knowledge.mode")}
-        <select value={ragMode} disabled={isStreaming} className="rounded-lg border border-slate-200 bg-white px-2 py-1"
-          onChange={e => { setRagMode(e.target.value); localStorage.setItem("opencmo_rag_mode", e.target.value); }}>
-          <option value="auto">{t("knowledge.auto")}</option><option value="only">{t("knowledge.only")}</option><option value="off">{t("knowledge.off")}</option>
-        </select>
-      </label>
-      <div className="mb-3 shrink-0">
-        <p className="text-xs text-slate-400">
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Compact utility row: RAG pill toggle + active agent */}
+      <div className={`${compact ? "mb-2" : "mb-3"} flex shrink-0 flex-wrap items-center justify-between gap-2`}>
+        <div className="inline-flex items-center gap-1.5">
+          <span className="text-[11px] font-medium text-slate-400">{t("chat.ragLabel")}</span>
+          <div
+            role="radiogroup"
+            aria-label={t("knowledge.mode")}
+            className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-50 p-0.5"
+          >
+            {ragOptions.map((option) => {
+              const active = ragMode === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={isStreaming}
+                  onClick={() => handleRagChange(option.value)}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all disabled:opacity-50 ${
+                    active
+                      ? "bg-slate-900 text-white shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="truncate text-[11px] text-slate-400">
           {t("chat.agent", { name: currentAgent })}
         </p>
       </div>
 
       {/* When no messages: show project context + agent grid */}
       {!hasMessages ? (
-        <div className="flex flex-1 min-h-0 flex-col mx-auto w-full max-w-3xl">
-          <div className="flex-1 min-h-0 overflow-y-auto p-2">
+        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
+          <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "py-1" : "p-2"}`}>
             {projectContext && projectId ? (
-              <div className="space-y-6">
+              <div className={compact ? "space-y-3" : "space-y-6"}>
                 <ProjectContextCard
                   context={projectContext}
                   onSuggest={(prompt) => sendMessage(prompt)}
@@ -124,16 +160,26 @@ export function ChatContainer({
             )}
           </div>
           <div className="shrink-0">
-            <ChatInput onSend={sendMessage} disabled={isStreaming} />
+            <ChatInput
+              onSend={sendMessage}
+              disabled={isStreaming}
+              compact={compact}
+              focusSignal={focusSignal}
+            />
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 min-h-0 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Collapsed context badge when chatting */}
-          {projectContext && <ContextBadge context={projectContext} />}
+          {projectContext && !compact && <ContextBadge context={projectContext} />}
           <MessageList messages={messages} isStreaming={isStreaming} />
           <div className="shrink-0">
-            <ChatInput onSend={sendMessage} disabled={isStreaming} />
+            <ChatInput
+              onSend={sendMessage}
+              disabled={isStreaming}
+              compact={compact}
+              focusSignal={focusSignal}
+            />
           </div>
         </div>
       )}

@@ -147,7 +147,7 @@ export const en = {
   "insights.severityInfo": "Info",
 
   // Project Tabs
-  "project.categoryAuto": "Detecting…",
+  "project.categoryAuto": "Auto-detected",
   "project.overview": "Overview",
   "project.reports": "Reports",
   "project.brandKit": "Brand Kit",
@@ -291,7 +291,7 @@ export const en = {
   "commandCenter.company.workflowDecide": "Decide: agents rank what changed and why it matters.",
   "commandCenter.company.workflowShip": "Ship: drafts go through human review before publishing.",
   "commandCenter.analytics.title": "Analytics",
-  "commandCenter.analytics.subtitle": "Scores are evidence, not the finish line. Use the queue beside them to decide what to do.",
+  "commandCenter.analytics.subtitle": "Core visibility & growth metrics. Click any card to inspect details and take action.",
   "commandCenter.scanHistory": "Scan history",
   "commandCenter.reviewGuardrail.title": "Review guardrail",
   "commandCenter.reviewGuardrail.body": "External posts, replies, and social drafts stay in Review & Publish until a human approves them. OpenCMO can prepare the work, but it should not post to Reddit, X, LinkedIn, or Hacker News without review.",
@@ -2119,6 +2119,93 @@ export const en = {
   "project.quickLaunchSeoDesc": "Core Web Vitals, HSTS/CSP baseline & 8-point AI crawler readiness",
   "project.quickLaunchSerpDesc": "Rank buckets, #4-#20 Strike Zone & 1-click handoff to GEO Lab",
   "project.quickLaunchCommunityDesc": "Reddit / HN / X high-trust citation sources & competitor entity graph",
+
+  // Plan names
+  "plan.freeTrial": "Free Trial",
+  "plan.free": "Free",
+  "plan.starter": "Starter",
+  "plan.pro": "Pro",
+  "plan.growth": "Growth",
+  "plan.team": "Team",
+  "plan.enterprise": "Enterprise",
+  "plan.custom": "Custom Plan",
+
+  // Streamlined Project Tabs
+  "project.moreTools": "More tools",
+  "project.moreGroupInsights": "Reports & Insights",
+  "project.moreGroupAssets": "Brand & Knowledge",
+  "project.moreGroupOps": "Monitors & Leads",
+
+  // Unified Project Command Header
+  "projectHeader.scanNow": "Scan Now",
+  "projectHeader.scanning": "Scanning…",
+  "projectHeader.viewProgress": "View progress",
+  "projectHeader.forceRerun": "Force rerun",
+  "projectHeader.alreadyRunning": "A scan is already running for this project.",
+  "projectHeader.askAiCmo": "Ask AI CMO",
+  "projectHeader.moreActions": "More actions",
+  "projectHeader.manageMonitors": "Manage schedule",
+  "projectHeader.generateBlog": "Generate blog",
+  "projectHeader.lastUpdated": "Updated {{time}}",
+  "projectHeader.neverScanned": "Not scanned yet",
+  "projectHeader.scheduleDaily": "Daily scan",
+  "projectHeader.schedulePaused": "Schedule paused",
+  "projectHeader.statusPending": "Ready to scan",
+  "projectHeader.statusNeedsReviewCount": "Needs review ({{count}})",
+
+  // Clickable 4-Card KPI Score Panel
+  "score.geoEmptyCta": "Not tested · Probe AI engines →",
+  "score.seoEmptyCta": "Not audited · Check site health →",
+  "score.serpEmptyCta": "No keywords · Add search terms →",
+  "score.communityEmptyCta": "No hits yet · Scan discussions →",
+  "score.serpTop10Detail": "{{top10}} in Top 10 · {{total}} tracked",
+  "score.serpTrackedOnly": "{{count}} tracked · waiting for rank check",
+  "score.communityHitsDetail": "Tracked discussions & brand signals",
+  "score.drillDown": "Inspect →",
+
+  // Overview 3-Layer Closed Loop
+  "overview.nextActionsTitle": "Next Priority Actions",
+  "overview.nextActionsSubtitle": "Deduplicated high-impact tasks ranked by urgency across approvals, findings, and opportunities.",
+  "overview.coldStartTitle": "Complete Your 3-Step Setup",
+  "overview.coldStartSubtitle": "Finish these three foundations so OpenCMO can track your AI visibility, competitors, and search rankings accurately.",
+  "overview.coldStartProgress": "Completed {{done}}/{{total}}",
+  "overview.stepScanTitle": "Run your first GEO & full-site scan",
+  "overview.stepScanDesc": "Probe Doubao, DeepSeek, ChatGPT, and Gemini visibility alongside technical SEO health.",
+  "overview.stepScanCta": "Run scan",
+  "overview.stepScanCtaGeo": "Open GEO Lab",
+  "overview.stepCompetitorTitle": "Add 2–3 core competitors",
+  "overview.stepCompetitorDesc": "Unlock AI Share of Voice comparisons and competitor keyword gap discovery.",
+  "overview.stepCompetitorCta": "Add competitors",
+  "overview.stepKeywordsTitle": "Add 3–5 core search keywords",
+  "overview.stepKeywordsDesc": "Track SERP positions, identify #4–#20 strike-zone terms, and test AI prompts.",
+  "overview.stepKeywordsCta": "Add keywords",
+  "overview.stepDone": "Done",
+  "overview.topPriorityEmpty": "No urgent items right now. Agents will surface new findings after the next scheduled scan.",
+  "overview.specialistAgentsToggle": "Specialist channel agents",
+  "overview.specialistAgentsShowMore": "Show inactive channels ({{count}})",
+  "overview.specialistAgentsHideMore": "Hide inactive channels",
+  "overview.historySectionTitle": "Scan History & Campaigns",
+  "overview.tabScanHistory": "Latest Scans",
+  "overview.tabCampaigns": "Campaigns",
+  "overview.noCampaigns": "No campaigns recorded yet. Ask AI CMO to launch a campaign plan.",
+  "overview.collapseAiPanel": "Collapse AI CMO panel",
+  "overview.expandAiPanel": "Open AI CMO panel",
+
+  // Compact AI CMO Panel
+  "chat.ragLabel": "Knowledge",
+  "chat.compactContextStatus": "{{keywords}} keywords · {{competitors}} competitors · {{findings}} findings",
+  "chat.quickTestGeo": "Probe AI engine visibility (Doubao / DeepSeek / ChatGPT)",
+  "chat.quickTestGeoPrompt": "Design 5 high-intent buyer prompts to test {{name}}'s visibility across Doubao, DeepSeek, Qwen, Kimi, and ChatGPT, and explain what content gaps to fix first.",
+  "chat.quickFindCompetitors": "Identify 3 core competitors & differentiation",
+  "chat.quickFindCompetitorsPrompt": "Identify the top 3 direct competitors for {{name}}, compare positioning, and list the key differentiators we should highlight.",
+  "chat.quickKeywordPlan": "Suggest 5 high-intent search & AI keywords",
+  "chat.quickKeywordPlanPrompt": "Recommend 5 high-intent search keywords and AI buyer prompts for {{name}} with quick-win opportunities.",
+  "chat.quickGrowthPlan": "Prioritize this week's top 3 growth actions",
+  "chat.quickGrowthPlanPrompt": "Based on {{name}}'s current SEO, GEO, SERP, and community signals, give me the top 3 highest-leverage actions for this week.",
+
+  // Monitors Page collapsible form
+  "monitors.addMonitorCta": "Add Monitor",
+  "monitors.hideForm": "Hide Form",
 } as const;
 
 export type TranslationKey = keyof typeof en;

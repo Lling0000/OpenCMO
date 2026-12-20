@@ -61,40 +61,13 @@ interface EngineCardSpec {
 
 const AI_ENGINE_MATRIX: EngineCardSpec[] = [
   {
-    id: "chatgpt",
-    name: "ChatGPT Search",
-    region: "overseas",
-    matchKeys: ["chatgpt", "openai", "gpt"],
-    citationBiasZh: "Bing 索引 · 官方文档 · Reddit 讨论",
-    citationBiasEn: "Bing index · Official docs · Reddit threads",
-    botName: "OAI-SearchBot",
-  },
-  {
-    id: "perplexity",
-    name: "Perplexity",
-    region: "overseas",
-    matchKeys: ["perplexity"],
-    citationBiasZh: "实时网页 · 深度评测 · 显式内联引用",
-    citationBiasEn: "Live web · Deep reviews · Inline citations",
-    botName: "PerplexityBot",
-  },
-  {
-    id: "claude",
-    name: "Claude",
-    region: "overseas",
-    matchKeys: ["claude", "anthropic"],
-    citationBiasZh: "技术文档 · GitHub README · 权威长文",
-    citationBiasEn: "Tech docs · GitHub README · Long-form guides",
-    botName: "ClaudeBot",
-  },
-  {
-    id: "gemini",
-    name: "Gemini / AI Mode",
-    region: "overseas",
-    matchKeys: ["gemini", "google"],
-    citationBiasZh: "Google 知识图谱 · Schema · Top 10 SERP",
-    citationBiasEn: "Knowledge Graph · Schema · Top-10 SERP",
-    botName: "Google-Extended",
+    id: "doubao",
+    name: "豆包 Doubao",
+    region: "china",
+    matchKeys: ["doubao", "bytedance", "ark"],
+    citationBiasZh: "字节系搜索 · 行业垂直内容 · 结构化问答",
+    citationBiasEn: "Bytespider index · Vertical media · Q&A",
+    botName: "Bytespider",
   },
   {
     id: "deepseek",
@@ -106,13 +79,13 @@ const AI_ENGINE_MATRIX: EngineCardSpec[] = [
     botName: "DeepSeek Search",
   },
   {
-    id: "doubao",
-    name: "豆包 Doubao",
+    id: "qwen",
+    name: "通义千问 Qwen",
     region: "china",
-    matchKeys: ["doubao", "bytedance", "ark"],
-    citationBiasZh: "字节系搜索 · 行业垂直内容 · 结构化问答",
-    citationBiasEn: "Bytespider index · Vertical media · Q&A",
-    botName: "Bytespider",
+    matchKeys: ["qwen", "dashscope", "tongyi"],
+    citationBiasZh: "阿里生态内容 · 中文百科 · 垂直评测文章",
+    citationBiasEn: "CN tech portals · Encyclopedia · Product reviews",
+    botName: "Qwen Search",
   },
   {
     id: "kimi",
@@ -122,6 +95,42 @@ const AI_ENGINE_MATRIX: EngineCardSpec[] = [
     citationBiasZh: "长文网页 · 知乎 / 掘金 · 实时联网检索",
     citationBiasEn: "Long-form web · Zhihu/Juejin · Live web",
     botName: "Kimi Search",
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT Search",
+    region: "overseas",
+    matchKeys: ["chatgpt", "openai", "gpt"],
+    citationBiasZh: "Bing 索引 · 官方文档 · Reddit 讨论",
+    citationBiasEn: "Bing index · Official docs · Reddit threads",
+    botName: "OAI-SearchBot",
+  },
+  {
+    id: "gemini",
+    name: "谷歌 Gemini",
+    region: "overseas",
+    matchKeys: ["gemini", "google"],
+    citationBiasZh: "Google 知识图谱 · Schema · Top 10 SERP",
+    citationBiasEn: "Knowledge Graph · Schema · Top-10 SERP",
+    botName: "Google-Extended",
+  },
+  {
+    id: "claude",
+    name: "Claude",
+    region: "overseas",
+    matchKeys: ["claude", "anthropic"],
+    citationBiasZh: "技术文档 · GitHub README · 权威长文",
+    citationBiasEn: "Tech docs · GitHub README · Long-form guides",
+    botName: "ClaudeBot",
+  },
+  {
+    id: "perplexity",
+    name: "Perplexity",
+    region: "overseas",
+    matchKeys: ["perplexity"],
+    citationBiasZh: "实时网页 · 深度评测 · 显式内联引用",
+    citationBiasEn: "Live web · Deep reviews · Inline citations",
+    botName: "PerplexityBot",
   },
 ];
 
@@ -438,7 +447,7 @@ export function GeoPage() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
       <div>
-        <ProjectHeader project={summary.project} />
+        <ProjectHeader project={summary.project} summary={summary} />
         <ProjectTabs projectId={projectId} />
       </div>
 
@@ -462,7 +471,7 @@ export function GeoPage() {
             <p className="mt-2 text-sm leading-6 text-white/70">{t("geo.commandSubtitle")}</p>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Link
-                to={`/projects/${projectId}/chat`}
+                to={`/chat?project_id=${projectId}`}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#f7ecde] px-4 py-2 text-xs font-semibold text-[#081b2b] transition hover:bg-white sm:text-sm"
               >
                 <Bot size={15} />
@@ -532,7 +541,7 @@ export function GeoPage() {
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {(["overseas", "china"] as const).map((region) => (
+          {(isZh ? (["china", "overseas"] as const) : (["overseas", "china"] as const)).map((region) => (
             <div key={region} className="rounded-xl border border-slate-200/70 bg-slate-50/60 p-3.5">
               <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                 {region === "overseas" ? t("geo.engineGroupOverseas") : t("geo.engineGroupChina")}

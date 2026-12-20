@@ -74,12 +74,86 @@ export function ProjectContextCard({
     context;
   const name = project.brand_name;
 
-  const suggestions = [
-    { label: t("chat.suggestStrategy"), prompt: t("chat.suggestStrategyPrompt", { name }) },
-    { label: t("chat.suggestCompetitor"), prompt: t("chat.suggestCompetitorPrompt", { name }) },
-    { label: t("chat.suggestVisibility"), prompt: t("chat.suggestVisibilityPrompt", { name }) },
-    { label: t("chat.suggestBlog"), prompt: t("chat.suggestBlogPrompt", { name }) },
-  ];
+  // Dynamic quick prompts tailored to the project's live state
+  const dynamicSuggestions = (() => {
+    const list: Array<{ label: string; prompt: string }> = [];
+    if (scores.geo == null) {
+      list.push({
+        label: t("chat.quickTestGeo"),
+        prompt: t("chat.quickTestGeoPrompt", { name }),
+      });
+    } else {
+      list.push({
+        label: t("chat.suggestVisibility"),
+        prompt: t("chat.suggestVisibilityPrompt", { name }),
+      });
+    }
+    if (competitors.length === 0) {
+      list.push({
+        label: t("chat.quickFindCompetitors"),
+        prompt: t("chat.quickFindCompetitorsPrompt", { name }),
+      });
+    } else {
+      list.push({
+        label: t("chat.suggestCompetitor"),
+        prompt: t("chat.suggestCompetitorPrompt", { name }),
+      });
+    }
+    if (keywords.length < 3) {
+      list.push({
+        label: t("chat.quickKeywordPlan"),
+        prompt: t("chat.quickKeywordPlanPrompt", { name }),
+      });
+    } else {
+      list.push({
+        label: t("chat.quickGrowthPlan"),
+        prompt: t("chat.quickGrowthPlanPrompt", { name }),
+      });
+    }
+    list.push({
+      label: t("chat.suggestBlog"),
+      prompt: t("chat.suggestBlogPrompt", { name }),
+    });
+    return list.slice(0, 4);
+  })();
+
+  // Compact mode (embedded in ProjectPage): no duplicate brand card or score cards
+  if (compact) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800">
+          <Sparkles size={13} className="shrink-0 text-indigo-500" />
+          <span className="truncate font-medium">
+            {t("chat.compactContextStatus", {
+              keywords: keywords.length,
+              competitors: competitors.length,
+              findings: findings.length,
+            })}
+          </span>
+        </div>
+
+        <div>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            {t("chat.contextQuickStart")}
+          </p>
+          <div className="grid gap-1.5">
+            {dynamicSuggestions.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => onSuggest(s.prompt)}
+                className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-left text-xs font-medium leading-5 text-slate-700 transition-all hover:border-indigo-200 hover:bg-indigo-50/50 hover:text-indigo-700 active:scale-[0.99]"
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const suggestions = dynamicSuggestions;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-3 duration-500 space-y-4">
@@ -106,21 +180,23 @@ export function ProjectContextCard({
                 {project.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                 <ExternalLink size={12} />
               </a>
-              <span className="rounded-full bg-slate-200/60 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                {project.category === "auto" ? t("project.categoryAuto") : project.category}
-              </span>
+              {project.category && project.category !== "auto" && (
+                <span className="rounded-full bg-slate-200/60 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  {project.category}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* AI greeting */}
         <div className="mt-4 rounded-xl bg-white/70 p-3 text-sm text-slate-600 leading-relaxed">
-          🤖 {t("chat.aiGreeting", { name })}
+          {t("chat.aiGreeting", { name })}
         </div>
       </div>
 
       {/* Score cards */}
-      <div className={compact ? "grid grid-cols-2 gap-3" : "grid grid-cols-2 gap-3 lg:grid-cols-4"}>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <ScoreCard
           label="SEO"
           value={
@@ -251,10 +327,11 @@ export function ProjectContextCard({
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
           {t("chat.contextQuickStart")}
         </p>
-        <div className={compact ? "grid gap-2" : "grid grid-cols-2 gap-2"}>
+        <div className="grid grid-cols-2 gap-2">
           {suggestions.map((s) => (
             <button
               key={s.label}
+              type="button"
               onClick={() => onSuggest(s.prompt)}
               className="rounded-xl border border-slate-100 bg-white p-3 text-left text-sm font-medium text-slate-700 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50/50 hover:text-indigo-700 hover:shadow active:scale-[0.98]"
             >

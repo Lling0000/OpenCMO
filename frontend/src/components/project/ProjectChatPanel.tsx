@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { PanelRightClose, Sparkles } from "lucide-react";
 import { ChatContainer } from "../chat/ChatContainer";
 import { useChat } from "../../hooks/useChat";
 import { useChatContext } from "../../hooks/useChatContext";
@@ -9,6 +10,8 @@ interface ProjectChatPanelProps {
   projectName: string;
   initialPrompt?: string;
   onPromptConsumed?: () => void;
+  onCollapse?: () => void;
+  focusSignal?: number;
 }
 
 export function ProjectChatPanel({
@@ -16,6 +19,8 @@ export function ProjectChatPanel({
   projectName,
   initialPrompt,
   onPromptConsumed,
+  onCollapse,
+  focusSignal,
 }: ProjectChatPanelProps) {
   const chat = useChat(projectId);
   const { data: chatContext } = useChatContext(projectId);
@@ -53,20 +58,32 @@ export function ProjectChatPanel({
   return (
     <section
       aria-label={t("chat.title")}
-      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs"
     >
-      <header className="shrink-0 border-b border-slate-100 px-4 py-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-500">
-          {t("chat.title")}
-        </p>
-        <div className="mt-1 min-w-0">
-          <p className="text-xs font-medium text-slate-400">
-            {t("chat.currentProject")}
-          </p>
-          <h2 className="truncate text-sm font-semibold text-slate-900">
-            {projectName}
-          </h2>
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <Sparkles size={13} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-xs font-semibold text-slate-950">
+              {t("chat.title")}
+              <span className="ml-1.5 font-normal text-slate-400">· {projectName}</span>
+            </h2>
+          </div>
         </div>
+
+        {onCollapse && (
+          <button
+            type="button"
+            title={t("overview.collapseAiPanel")}
+            aria-label={t("overview.collapseAiPanel")}
+            onClick={onCollapse}
+            className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 xl:inline-flex"
+          >
+            <PanelRightClose size={15} />
+          </button>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
@@ -84,6 +101,7 @@ export function ProjectChatPanel({
             projectId={activeProjectId}
             projectContext={chatContext ?? null}
             compact
+            focusSignal={focusSignal}
           />
         )}
       </div>

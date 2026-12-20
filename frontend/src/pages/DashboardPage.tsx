@@ -16,6 +16,7 @@ import { UnlockCustomPlanCTA } from "../components/UnlockCustomPlanCTA";
 import { useI18n } from "../i18n";
 import { Eye, Loader2 } from "lucide-react";
 import { useAuth } from "../components/auth/useAuth";
+import { formatPlanLabel } from "../utils/plan";
 
 type SelectedTask = {
   id: string;
@@ -77,7 +78,7 @@ export function DashboardPage() {
   const trialUsageCards = usage ? (
     <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {[
-        ["trial.remainingDays", usage.remaining_days, usage.plan],
+        ["trial.remainingDays", usage.remaining_days, formatPlanLabel(usage.plan, t)],
         ["trial.projectUsage", `${usage.projects.used}/${usage.projects.limit}`, t("trial.projects")],
         ["trial.scanUsage", `${usage.daily_scans.used}/${usage.daily_scans.limit}`, t("trial.dailyScans")],
         ["trial.reportUsage", `${usage.monthly_reports.used}/${usage.monthly_reports.limit}`, t("trial.monthlyReports")],

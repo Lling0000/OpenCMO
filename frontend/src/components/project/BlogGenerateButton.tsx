@@ -26,12 +26,16 @@ const MARKETING_SKILLS: { value: MarketingSkillId; labelKey: TranslationKey; des
 export function BlogGenerateButton({
   projectId,
   onViewDrafts,
+  defaultOpen = false,
+  onCancel,
 }: {
   projectId: number;
   onViewDrafts?: () => void;
+  defaultOpen?: boolean;
+  onCancel?: () => void;
 }) {
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [showConfig, setShowConfig] = useState(false);
+  const [showConfig, setShowConfig] = useState(defaultOpen);
   const [style, setStyle] = useState<BlogStyle>("launch");
   const [skillId, setSkillId] = useState<MarketingSkillId>("content_strategy");
   const [bilingual, setBilingual] = useState(false);
@@ -205,7 +209,10 @@ export function BlogGenerateButton({
           </button>
           <button
             type="button"
-            onClick={() => setShowConfig(false)}
+            onClick={() => {
+              setShowConfig(false);
+              onCancel?.();
+            }}
             className="rounded-lg px-3 py-1.5 text-xs text-slate-500 transition-colors hover:bg-slate-100"
           >
             {t("blogGen.cancel")}

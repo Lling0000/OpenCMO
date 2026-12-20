@@ -126,9 +126,11 @@ export function GitHubLeadsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      <ProjectHeader project={project} />
-      <ProjectTabs projectId={projectId} />
+    <div className="space-y-6">
+      <div>
+        <ProjectHeader project={project} summary={summary} />
+        <ProjectTabs projectId={projectId} />
+      </div>
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">

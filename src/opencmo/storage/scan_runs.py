@@ -328,7 +328,7 @@ async def get_latest_monitoring_summary(project_id: int) -> dict | None:
     db = await get_db()
     try:
         cursor = await db.execute(
-            """SELECT r.id, r.status, r.summary, r.created_at, r.completed_at
+            """SELECT r.id, r.task_id, r.status, r.summary, r.created_at, r.completed_at
                FROM scan_runs r
                WHERE r.project_id = ?
                ORDER BY r.id DESC
@@ -352,10 +352,11 @@ async def get_latest_monitoring_summary(project_id: int) -> dict | None:
 
         return {
             "run_id": row[0],
-            "status": row[1],
-            "summary": row[2],
-            "created_at": row[3],
-            "completed_at": row[4],
+            "task_id": row[1],
+            "status": row[2],
+            "summary": row[3],
+            "created_at": row[4],
+            "completed_at": row[5],
             "findings_count": findings_count,
             "recommendations_count": recommendations_count,
         }

@@ -73,8 +73,8 @@ const COMPARE_ROWS: CompareRow[] = [
   {
     labelZh: "多引擎 GEO 可见度 & AI SoV",
     labelEn: "Multi-Engine GEO & AI SoV",
-    opencmoZh: "海外 + 中文双覆盖（含 DeepSeek/豆包/Kimi）",
-    opencmoEn: "Global + China (ChatGPT to DeepSeek)",
+    opencmoZh: "国内 + 海外 8 大引擎（豆包/DeepSeek/千问/Kimi + ChatGPT/Gemini/Claude/Perplexity）",
+    opencmoEn: "8 China + Global Engines (Doubao, DeepSeek, Qwen, Kimi, ChatGPT, Gemini, Claude, Perplexity)",
     geoSaasZh: "仅侧重海外英文引擎",
     geoSaasEn: "Mostly US/EN engines only",
     geoSaasState: "partial",
@@ -175,7 +175,7 @@ export function LandingPage() {
     ? [
         {
           q: "GEO（生成式引擎优化）和传统 SEO 有什么区别？为什么需要同时做？",
-          a: "传统 SEO 争取 Google/Bing 蓝色链接点击；GEO 争取 ChatGPT、Perplexity、Claude、Gemini、DeepSeek、豆包、Kimi 在直接回答买家问题时点名推荐并引用你的品牌。2026 年两者高度共生：Google AI Mode 与 ChatGPT Search 仍依赖高质量技术 SEO 与 Top 10 索引，但决定推荐谁的关键是结构化实体定义、BLUF 对比内容和第三方社区共识。",
+          a: "传统 SEO 争取 Google/Bing/百度 链接点击；GEO 争取豆包、DeepSeek、通义千问、Kimi 以及海外的 ChatGPT、谷歌 Gemini、Claude、Perplexity 在直接回答买家问题时点名推荐并引用你的品牌。2026 年两者高度共生：AI 搜索仍依赖高质量技术 SEO 与权威索引，而决定推荐谁的关键是结构化实体定义、BLUF 对比内容和第三方社区共识。",
         },
         {
           q: "注册需要邀请码或信用卡吗？",
@@ -183,7 +183,7 @@ export function LandingPage() {
         },
         {
           q: "OpenCMO 真的开源吗？能用自己的 API Key 私有部署吗？",
-          a: "是的。OpenCMO 在 GitHub（Lling0000/OpenCMO）以 Apache 2.0 完整开源，支持使用自己的 OpenAI / Gemini / DeepSeek / Tavily 等 Key（BYOK）一键私有部署，数据 100% 留在你自己的服务器上。",
+          a: "是的。OpenCMO 在 GitHub（Lling0000/OpenCMO）以 Apache 2.0 完整开源，支持使用自己的豆包 / DeepSeek / 通义千问 / Kimi / 谷歌 Gemini / OpenAI / Claude 等 Key（BYOK）一键私有部署，数据 100% 留在你自己的服务器上。",
         },
         {
           q: "OpenCMO 会自动在 Reddit / X 发垃圾评论吗？",
@@ -193,7 +193,7 @@ export function LandingPage() {
     : [
         {
           q: "How is GEO different from traditional SEO, and why run both together?",
-          a: "Traditional SEO wins blue-link clicks on Google and Bing; GEO wins direct brand recommendations and inline citations inside ChatGPT, Perplexity, Claude, Gemini, DeepSeek, Doubao, and Kimi. In 2026 they compound each other: answer engines rely on crawlable technical SEO and Top-10 SERPs, plus structured entity clarity and trusted third-party community proof.",
+          a: "Traditional SEO wins blue-link clicks on Google and Bing; GEO wins direct brand recommendations and inline citations inside Doubao, DeepSeek, Qwen, Kimi, ChatGPT, Google Gemini, Claude, and Perplexity. In 2026 they compound each other: answer engines rely on crawlable technical SEO and Top-10 SERPs, plus structured entity clarity and trusted third-party community proof.",
         },
         {
           q: "Do I need an invite code or credit card to try OpenCMO?",
@@ -201,7 +201,7 @@ export function LandingPage() {
         },
         {
           q: "Is OpenCMO genuinely open-source and self-hostable with BYOK?",
-          a: "Yes. OpenCMO is Apache 2.0 licensed at github.com/Lling0000/OpenCMO. Bring your own OpenAI, Gemini, DeepSeek, or search API keys and deploy on your own server with zero markup.",
+          a: "Yes. OpenCMO is Apache 2.0 licensed at github.com/Lling0000/OpenCMO. Bring your own Doubao, DeepSeek, Qwen, Kimi, Google Gemini, OpenAI, or Claude API keys and deploy on your own server with zero markup.",
         },
         {
           q: "Does OpenCMO auto-spam communities without human review?",
@@ -239,9 +239,50 @@ export function LandingPage() {
 
             <p className="text-balance mx-auto mt-5 max-w-2xl text-base leading-7 text-white/68 sm:text-lg sm:leading-8">
               {isZh
-                ? "当买家问 ChatGPT、Perplexity、DeepSeek 或豆包“买什么工具好”时，AI 正在推荐谁？输入一个 URL，立刻查清你的 SEO 体检、AI 引用份额与信源缺口，并自动起草可审核的增长动作。"
-                : "When buyers ask ChatGPT, Perplexity, Claude, or DeepSeek what to buy, who gets cited? Paste one URL to audit technical SEO, AI Share of Voice, and citation gaps—then ship human-reviewed fixes."}
+                ? "当用户在豆包、DeepSeek、通义千问、Kimi，或海外的 ChatGPT、谷歌 Gemini、Claude、Perplexity 里问“什么产品值得买”时，AI 正在推荐谁？输入一个 URL，立刻查清你的 SEO 体检、AI 引用份额与信源缺口，并自动起草可审核的增长动作。"
+                : "When buyers ask Doubao, DeepSeek, Qwen, Kimi, or ChatGPT, Google Gemini, Claude, and Perplexity what to buy, who gets cited? Paste one URL to audit technical SEO, AI Share of Voice, and citation gaps—then ship human-reviewed fixes."}
             </p>
+
+            {/* 8 Major AI Search Engines Coverage Strip (Doubao-first for instant clarity) */}
+            <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2 text-xs">
+              <span className="font-semibold text-[#e49b76]">
+                {isZh ? "支持监测 8 大 AI 搜索：" : "8 AI Engines Tracked:"}
+              </span>
+              {(isZh
+                ? [
+                    { name: "豆包", hot: true },
+                    { name: "DeepSeek", hot: true },
+                    { name: "通义千问", hot: true },
+                    { name: "Kimi", hot: false },
+                    { name: "ChatGPT", hot: true },
+                    { name: "谷歌 Gemini", hot: true },
+                    { name: "Claude", hot: false },
+                    { name: "Perplexity", hot: false },
+                  ]
+                : [
+                    { name: "Doubao 豆包", hot: true },
+                    { name: "DeepSeek", hot: true },
+                    { name: "Qwen 通义千问", hot: true },
+                    { name: "Kimi", hot: false },
+                    { name: "ChatGPT", hot: true },
+                    { name: "Google Gemini", hot: true },
+                    { name: "Claude", hot: false },
+                    { name: "Perplexity", hot: false },
+                  ]
+              ).map((eng) => (
+                <span
+                  key={eng.name}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                    eng.hot
+                      ? "border-[#86c8bc]/35 bg-[#86c8bc]/10 text-white"
+                      : "border-white/12 bg-white/[0.04] text-white/75"
+                  }`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${eng.hot ? "bg-[#86c8bc]" : "bg-white/40"}`} />
+                  {eng.name}
+                </span>
+              ))}
+            </div>
 
             {/* Primary URL Command Bar */}
             <form onSubmit={handleHeroUrlSubmit} className="mx-auto mt-8 max-w-2xl">
@@ -445,8 +486,8 @@ export function LandingPage() {
                       </h3>
                       <p className="mt-2 text-sm leading-6 text-white/65">
                         {isZh
-                          ? "支持直接填入你自己的 Gemini / OpenAI / DeepSeek / Tavily Key，没有中间商加价，也不担心数据出境或厂商锁定。"
-                          : "Plug in your own Gemini, OpenAI, DeepSeek, or Tavily API keys—zero token markup, full data ownership, Apache 2.0 freedom."}
+                          ? "支持直接填入你自己的豆包 / DeepSeek / 通义千问 / 谷歌 Gemini / OpenAI / Claude Key，没有中间商加价，也不担心数据出境或厂商锁定。"
+                          : "Plug in your own Doubao, DeepSeek, Qwen, Google Gemini, OpenAI, or Claude API keys—zero token markup, full data ownership, Apache 2.0 freedom."}
                       </p>
                     </div>
                   </div>

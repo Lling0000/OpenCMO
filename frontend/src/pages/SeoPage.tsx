@@ -158,7 +158,7 @@ export function SeoPage() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
       <div>
-        <ProjectHeader project={summary.project} />
+        <ProjectHeader project={summary.project} summary={summary} />
         <ProjectTabs projectId={projectId} />
       </div>
 

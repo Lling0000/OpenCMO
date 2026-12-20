@@ -48,10 +48,12 @@ export function useDeleteMonitor() {
 export function useRunMonitor() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, locale }: { id: number; locale?: string }) => runMonitor(id, locale),
+    mutationFn: ({ id, locale, force }: { id: number; locale?: string; force?: boolean }) =>
+      runMonitor(id, locale, force),
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ["monitors"] });
       qc.invalidateQueries({ queryKey: ["monitor-runs", variables.id] });
+      qc.invalidateQueries({ queryKey: ["projects"] });
     },
   });
 }

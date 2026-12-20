@@ -1,48 +1,35 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
-import {
-  ArrowRight,
-  ExternalLink,
-  FileText,
-  Gauge,
-  Hash,
-  MessageSquare,
-  PauseCircle,
-  PlayCircle,
-  Search,
-  Sparkles,
-  Users,
-} from "lucide-react";
-import { useProjectSummary, useSetProjectPause } from "../hooks/useProject";
+import { useParams } from "react-router";
+import { ChevronDown, ChevronUp, History, PanelRightOpen, Rocket } from "lucide-react";
+import { useProjectSummary } from "../hooks/useProject";
+import { useCampaigns } from "../hooks/useCampaigns";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
+import { ProjectHeader } from "../components/project/ProjectHeader";
 import { ProjectTabs } from "../components/project/ProjectTabs";
 import { ScorePanel } from "../components/project/ScorePanel";
+import { ProjectNextActions } from "../components/project/ProjectNextActions";
 import { ScanHistoryTable } from "../components/project/ScanHistoryTable";
 import { CampaignTimeline } from "../components/project/CampaignTimeline";
-import { ActionFeed } from "../components/project/ActionFeed";
-import { InsightBanner } from "../components/dashboard/InsightBanner";
-import { useI18n } from "../i18n";
-import { BlogGenerateButton } from "../components/project/BlogGenerateButton";
-import { AgentActionQueue } from "../components/project/AgentActionQueue";
 import { ProjectChatPanel } from "../components/project/ProjectChatPanel";
-import { ProjectConsoleStatus } from "../components/project/ProjectConsoleStatus";
-
-function normalizeHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
+import { useI18n } from "../i18n";
 
 export function ProjectPage() {
   const { id } = useParams();
   const projectId = Number(id);
   const { data, isLoading, error } = useProjectSummary(projectId);
+  const { data: campaigns } = useCampaigns(projectId);
   const { t } = useI18n();
-  const setPause = useSetProjectPause();
+
   const [chatPrompt, setChatPrompt] = useState<string | undefined>();
+  const [aiPanelOpen, setAiPanelOpen] = useState<boolean>(() => {
+    const saved = localStorage.getItem("opencmo_ai_panel_open");
+    return saved !== "false";
+  });
+  const [chatFocusSignal, setChatFocusSignal] = useState(0);
+  const [scanTriggerSignal, setScanTriggerSignal] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyTab, setHistoryTab] = useState<"scans" | "campaigns">("scans");
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorAlert message={error.message} />;
@@ -54,209 +41,80 @@ export function ProjectPage() {
     previous,
     latest_monitoring,
     latest_reports,
-    is_paused,
     keyword_count,
     competitor_count,
     pending_approvals,
     blog_drafts_count,
   } = data;
-  const categoryLabel = project.category === "auto" ? t("project.categoryAuto") : project.category;
-  const host = normalizeHost(project.url);
+
   const keywordCount = keyword_count ?? 0;
   const competitorCount = competitor_count ?? 0;
   const pendingApprovals = pending_approvals ?? 0;
   const blogDraftsCount = blog_drafts_count ?? 0;
-  const handleTogglePause = () => {
-    setPause.mutate({ id: project.id, pause: !is_paused });
+
+  const setPanelState = (open: boolean) => {
+    setAiPanelOpen(open);
+    localStorage.setItem("opencmo_ai_panel_open", String(open));
   };
 
-  const verticalLaunchers = [
-    {
-      to: `/projects/${projectId}/geo`,
-      icon: Sparkles,
-      title: t("project.geo"),
-      desc: t("project.quickLaunchGeoDesc"),
-      accent: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
-      badge: "GEO",
-    },
-    {
-      to: `/projects/${projectId}/seo`,
-      icon: Gauge,
-      title: t("project.seo"),
-      desc: t("project.quickLaunchSeoDesc"),
-      accent: "bg-sky-50 text-sky-700 border-sky-200/70",
-      badge: "SEO",
-    },
-    {
-      to: `/projects/${projectId}/serp`,
-      icon: Search,
-      title: t("project.serp"),
-      desc: t("project.quickLaunchSerpDesc"),
-      accent: "bg-indigo-50 text-indigo-700 border-indigo-200/70",
-      badge: `${keywordCount}`,
-    },
-    {
-      to: `/projects/${projectId}/community`,
-      icon: MessageSquare,
-      title: t("project.community"),
-      desc: t("project.quickLaunchCommunityDesc"),
-      accent: "bg-amber-50 text-amber-700 border-amber-200/70",
-      badge: `${competitorCount}`,
-    },
-  ];
+  const handleOpenAndFocusAi = (prompt?: string) => {
+    setPanelState(true);
+    if (prompt) {
+      setChatPrompt(prompt);
+    }
+    setChatFocusSignal((n) => n + 1);
+  };
 
   return (
-    <div className="space-y-5">
-      <ProjectConsoleStatus
+    <div className="space-y-4">
+      <ProjectHeader
         project={project}
-        latest={latest}
-        latestMonitoring={latest_monitoring}
-        isPaused={is_paused}
-        pendingApprovals={pendingApprovals}
+        summary={data}
+        onAskAi={() => handleOpenAndFocusAi()}
+        scanTriggerSignal={scanTriggerSignal}
       />
       <ProjectTabs projectId={projectId} />
 
-      {/* Spacious 2-Zone Executive SEO + GEO Command Center */}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(380px,0.85fr)]">
-        {/* Left Main Analytics & Action Column */}
+      <div
+        className={`grid gap-5 ${
+          aiPanelOpen ? "xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.85fr)]" : ""
+        }`}
+      >
+        {/* Left Main 3-Layer Closed-Loop Canvas */}
         <div className="min-w-0 space-y-5">
-          {/* Compact Project Identity & Controls Bar */}
+          {/* Layer 1: 4 Clickable Core KPI Cards (GEO First) */}
           <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-xs">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="break-words text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">
-                    {project.brand_name}
-                  </h1>
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                    {categoryLabel}
-                  </span>
-                </div>
-                <a
-                  href={project.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
-                >
-                  <span className="truncate">{host}</span>
-                  <ExternalLink size={13} className="shrink-0" />
-                </a>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  {t("commandCenter.analytics.title")}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {t("commandCenter.analytics.subtitle")}
+                </p>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
+              {!aiPanelOpen && (
                 <button
                   type="button"
-                  onClick={handleTogglePause}
-                  disabled={setPause.isPending}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                    is_paused
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      : "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                  }`}
+                  onClick={() => handleOpenAndFocusAi()}
+                  className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 xl:inline-flex"
                 >
-                  {is_paused ? <PlayCircle size={14} /> : <PauseCircle size={14} />}
-                  {is_paused ? t("projectHeader.resume") : t("projectHeader.pause")}
+                  <PanelRightOpen size={14} />
+                  <span>{t("overview.expandAiPanel")}</span>
                 </button>
-                <BlogGenerateButton projectId={projectId} />
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-2.5 border-t border-slate-100 pt-4 text-xs">
-              <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                <Users size={14} className="shrink-0 text-slate-400" />
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    {t("commandCenter.company.competitors")}
-                  </p>
-                  <p className="font-semibold text-slate-900 tabular-nums">{competitorCount}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                <Hash size={14} className="shrink-0 text-slate-400" />
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    {t("commandCenter.company.keywords")}
-                  </p>
-                  <p className="font-semibold text-slate-900 tabular-nums">{keywordCount}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                <FileText size={14} className="shrink-0 text-slate-400" />
-                <div className="min-w-0">
-                  <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    {t("commandCenter.company.review")}
-                  </p>
-                  <p className="truncate font-semibold text-slate-900">
-                    {t("commandCenter.company.reviewValue", {
-                      approvals: pendingApprovals,
-                      drafts: blogDraftsCount,
-                    })}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* 6-Metric Score Panel in clean 3x2 grid */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-xs">
-            <div className="mb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                {t("commandCenter.analytics.title")}
-              </p>
-              <p className="mt-1 text-sm text-slate-500">{t("commandCenter.analytics.subtitle")}</p>
+              )}
             </div>
             <ScorePanel
               latest={latest}
               previous={previous}
               latestMonitoring={latest_monitoring}
               projectId={projectId}
-              compact
+              keywordCount={keywordCount}
             />
           </section>
 
-          {/* Vertical SEO & GEO Quick-Launch Grid */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-              {t("project.quickLaunchEyebrow")}
-            </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {verticalLaunchers.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <Link
-                    key={card.to}
-                    to={card.to}
-                    className="group flex items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition-all hover:border-slate-900/30 hover:bg-white hover:shadow-sm"
-                  >
-                    <div className="flex items-start gap-3">
-                      <span
-                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${card.accent}`}
-                      >
-                        <Icon size={16} />
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-semibold text-slate-950">{card.title}</h3>
-                          <span className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">
-                            {card.badge}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs leading-5 text-slate-500">{card.desc}</p>
-                      </div>
-                    </div>
-                    <ArrowRight
-                      size={15}
-                      className="mt-1 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900"
-                    />
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-
-          <InsightBanner projectId={projectId} />
-
-          <AgentActionQueue
+          {/* Layer 2: Unified Next Priority Actions (Cold-Start Checklist OR Active Top 3 + Collapsible Specialist Agents) */}
+          <ProjectNextActions
             projectId={projectId}
             latest={latest}
             latestMonitoring={latest_monitoring}
@@ -265,46 +123,85 @@ export function ProjectPage() {
             blogDraftsCount={blogDraftsCount}
             competitorCount={competitorCount}
             keywordCount={keywordCount}
-            onDiscuss={setChatPrompt}
+            onTriggerScan={() => setScanTriggerSignal((n) => n + 1)}
+            onDiscuss={(prompt) => handleOpenAndFocusAi(prompt)}
           />
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs">
-              <CampaignTimeline projectId={projectId} />
-            </section>
-            <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs">
-              <ActionFeed projectId={projectId} />
-            </section>
-          </div>
+          {/* Layer 3: Compact Collapsible Bottom Panel (Scan History & Campaigns Tabs) */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-xs">
+            <button
+              type="button"
+              aria-expanded={historyOpen}
+              onClick={() => setHistoryOpen((open) => !open)}
+              className="flex w-full items-center justify-between px-5 py-3.5 text-left transition-colors hover:bg-slate-50/80"
+            >
+              <span className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <History size={14} className="text-slate-400" />
+                <span>{t("overview.historySectionTitle")}</span>
+              </span>
+              {historyOpen ? (
+                <ChevronUp size={15} className="text-slate-400" />
+              ) : (
+                <ChevronDown size={15} className="text-slate-400" />
+              )}
+            </button>
+
+            {historyOpen && (
+              <div className="border-t border-slate-100 p-4">
+                <div className="mb-4 inline-flex items-center rounded-xl border border-slate-200/80 bg-slate-50 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryTab("scans")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      historyTab === "scans"
+                        ? "bg-slate-900 text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <History size={13} />
+                    {t("overview.tabScanHistory")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryTab("campaigns")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      historyTab === "campaigns"
+                        ? "bg-slate-900 text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Rocket size={13} />
+                    {t("overview.tabCampaigns")}
+                  </button>
+                </div>
+
+                {historyTab === "scans" ? (
+                  <ScanHistoryTable latest={latest} />
+                ) : campaigns && campaigns.length > 0 ? (
+                  <CampaignTimeline projectId={projectId} />
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+                    {t("overview.noCampaigns")}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* Right Sticky AI CMO Chat Panel (spacious width) */}
-        <aside className="min-h-[640px] min-w-0 xl:sticky xl:top-20 xl:h-[calc(100vh-6.5rem)]">
-          <ProjectChatPanel
-            projectId={projectId}
-            projectName={project.brand_name}
-            initialPrompt={chatPrompt}
-            onPromptConsumed={() => setChatPrompt(undefined)}
-          />
-        </aside>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.45fr)]">
-        <details className="group rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-xs">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-500 transition hover:text-slate-700">
-            {t("commandCenter.scanHistory")}
-          </summary>
-          <div className="mt-4">
-            <ScanHistoryTable latest={latest} />
-          </div>
-        </details>
-
-        <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-5 text-sm leading-6 text-slate-600 shadow-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-            {t("commandCenter.reviewGuardrail.title")}
-          </p>
-          <p className="mt-2">{t("commandCenter.reviewGuardrail.body")}</p>
-        </section>
+        {/* Right Sticky Collapsible AI CMO Assistant Panel */}
+        {aiPanelOpen && (
+          <aside className="h-[560px] min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-5.5rem)]">
+            <ProjectChatPanel
+              projectId={projectId}
+              projectName={project.brand_name}
+              initialPrompt={chatPrompt}
+              onPromptConsumed={() => setChatPrompt(undefined)}
+              onCollapse={() => setPanelState(false)}
+              focusSignal={chatFocusSignal}
+            />
+          </aside>
+        )}
       </div>
     </div>
   );

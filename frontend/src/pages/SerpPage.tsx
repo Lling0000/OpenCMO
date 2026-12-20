@@ -155,7 +155,7 @@ export function SerpPage() {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <ProjectHeader project={summary.project} />
+      <ProjectHeader project={summary.project} summary={summary} />
       <ProjectTabs projectId={projectId} />
       <div className="space-y-6">
         {/* Strike Zone Callout Banner */}

@@ -42,16 +42,17 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandSov: 34,
     compASov: 41,
     compBSov: 25,
-    brandStatusZh: "已被 5/7 引擎推荐 · 距第一名仅差 7% 引用份额",
-    brandStatusEn: "Recommended by 5/7 engines · 7% SoV behind #1",
+    brandStatusZh: "已被 6/8 引擎推荐 · 距第一名仅差 7% 引用份额",
+    brandStatusEn: "Recommended by 6/8 engines · 7% SoV behind #1",
     engines: [
-      { name: "ChatGPT Search", hit: true, rank: "#2" },
-      { name: "Perplexity", hit: true, rank: "#1" },
-      { name: "Claude", hit: true, rank: "#2" },
-      { name: "Gemini / AI Mode", hit: false, rank: "缺失" },
+      { name: "豆包 Doubao", hit: true, rank: "#1" },
       { name: "DeepSeek", hit: true, rank: "#1" },
-      { name: "豆包 Doubao", hit: true, rank: "#3" },
+      { name: "通义千问 Qwen", hit: true, rank: "#2" },
       { name: "Kimi", hit: false, rank: "缺失" },
+      { name: "ChatGPT", hit: true, rank: "#2" },
+      { name: "谷歌 Gemini", hit: false, rank: "缺失" },
+      { name: "Claude", hit: true, rank: "#2" },
+      { name: "Perplexity", hit: true, rank: "#1" },
     ],
   },
   vs: {
@@ -64,16 +65,17 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandSov: 52,
     compASov: 31,
     compBSov: 17,
-    brandStatusZh: "正面对比意图领先 · 6/7 引擎准确引用 Apache 2.0 卖点",
-    brandStatusEn: "Leading head-to-head · 6/7 engines cite Apache 2.0 edge",
+    brandStatusZh: "正面对比意图领先 · 7/8 引擎准确引用 Apache 2.0 卖点",
+    brandStatusEn: "Leading head-to-head · 7/8 engines cite Apache 2.0 edge",
     engines: [
-      { name: "ChatGPT Search", hit: true, rank: "#1" },
-      { name: "Perplexity", hit: true, rank: "#1" },
-      { name: "Claude", hit: true, rank: "#1" },
-      { name: "Gemini / AI Mode", hit: true, rank: "#2" },
+      { name: "豆包 Doubao", hit: true, rank: "#1" },
       { name: "DeepSeek", hit: true, rank: "#1" },
-      { name: "豆包 Doubao", hit: true, rank: "#2" },
+      { name: "通义千问 Qwen", hit: true, rank: "#1" },
       { name: "Kimi", hit: false, rank: "缺失" },
+      { name: "ChatGPT", hit: true, rank: "#1" },
+      { name: "谷歌 Gemini", hit: true, rank: "#2" },
+      { name: "Claude", hit: true, rank: "#1" },
+      { name: "Perplexity", hit: true, rank: "#1" },
     ],
   },
   alt: {
@@ -86,16 +88,17 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandSov: 44,
     compASov: 35,
     compBSov: 21,
-    brandStatusZh: "高意向替代词机会 · 补齐英文对比页可冲至 #1",
-    brandStatusEn: "High-intent switch opportunity · 1 comparison page from #1",
+    brandStatusZh: "高意向替代词机会 · 补齐对比页可冲至 8/8 全命中",
+    brandStatusEn: "High-intent switch opportunity · 1 comparison page from 8/8",
     engines: [
-      { name: "ChatGPT Search", hit: true, rank: "#1" },
-      { name: "Perplexity", hit: true, rank: "#2" },
-      { name: "Claude", hit: true, rank: "#1" },
-      { name: "Gemini / AI Mode", hit: false, rank: "缺失" },
+      { name: "豆包 Doubao", hit: true, rank: "#1" },
       { name: "DeepSeek", hit: true, rank: "#1" },
-      { name: "豆包 Doubao", hit: false, rank: "缺失" },
+      { name: "通义千问 Qwen", hit: false, rank: "缺失" },
       { name: "Kimi", hit: true, rank: "#2" },
+      { name: "ChatGPT", hit: true, rank: "#1" },
+      { name: "谷歌 Gemini", hit: false, rank: "缺失" },
+      { name: "Claude", hit: true, rank: "#1" },
+      { name: "Perplexity", hit: true, rank: "#2" },
     ],
   },
 };
@@ -245,7 +248,9 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
                       <span className="text-xs font-semibold text-white/85">
                         {isZh ? "AI 品牌引用份额（Share of Voice）" : "AI Brand Share of Voice"}
                       </span>
-                      <span className="font-mono text-[11px] text-white/45">7 Engines · Live</span>
+                      <span className="font-mono text-[11px] text-white/45">
+                        {isZh ? "8 大引擎 · Live" : "8 Engines · Live"}
+                      </span>
                     </div>
                     <div className="mt-3 space-y-2.5">
                       {[
@@ -271,9 +276,9 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
 
                   <div className="rounded-2xl border border-white/10 bg-[#07111c] p-4">
                     <p className="text-xs font-semibold text-white/85">
-                      {isZh ? "海内外 7 大 AI 引擎命中状态" : "7 Global + China AI Engine Status"}
+                      {isZh ? "国内 + 海外 8 大 AI 引擎命中状态" : "8 China + Global AI Engine Status"}
                     </p>
-                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div className="mt-3 grid grid-cols-2 gap-2">
                       {current.engines.map((eng) => (
                         <div
                           key={eng.name}
@@ -334,8 +339,8 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
                   tone: "border-emerald-400/25 bg-emerald-400/[0.06]",
                   titleZh: "高转化替代词空白",
                   titleEn: "High-Intent Switching Gaps",
-                  descZh: "竞品普遍闭源且年费高昂，“开源可自部署 / 支持 DeepSeek 豆包 Kimi”是极高转化率的差异化标签。",
-                  descEn: "Rivals are closed-source and enterprise-priced—open-source + self-hosted + BYOK is an unclaimed moat.",
+                  descZh: "竞品普遍闭源且年费高昂，“开源可自部署 / 同步覆盖豆包、DeepSeek、通义千问、Kimi 及海外 4 大 AI”是极高转化率的差异化标签。",
+                  descEn: "Rivals are closed-source and enterprise-priced—open-source + self-hosted + BYOK across China and global AI engines is an unclaimed moat.",
                   actionZh: "建议：把差异化事实写入 FAQ 与文档首段",
                   actionEn: "Fix: Embed differentiation into FAQ & docs intro",
                 },

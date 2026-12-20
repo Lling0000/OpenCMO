@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation } from "react-router";
 import { Sidebar } from "./Sidebar";
-import { SiteFooter } from "./SiteFooter";
 import { TopBar } from "./TopBar";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -47,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex flex-1 flex-col overflow-hidden lg:pl-0 pl-0 relative">
         <TopBar onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto px-3 pb-8 sm:px-4 lg:px-6">
+        <main className="flex-1 overflow-y-auto px-3 pt-4 pb-8 sm:px-4 lg:px-6">
           <div
             className={`mx-auto flex min-h-full w-full flex-col ${
               projectConsole ? "max-w-[1760px]" : "max-w-5xl"
@@ -56,7 +55,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex-1">
               {children}
             </div>
-            <SiteFooter />
+            <footer className="mt-8 border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+              OpenCMO Console
+            </footer>
           </div>
         </main>
       </div>

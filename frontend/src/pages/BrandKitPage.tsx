@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import {
   Palette, Users, Shield, Ban, Sparkles, FileText,
-  Check, Loader2, X, ArrowLeft,
+  Check, Loader2, X,
 } from "lucide-react";
 import { useBrandKit, useSaveBrandKit } from "../hooks/useBrandKit";
 import { useProjectSummary } from "../hooks/useProject";
@@ -186,23 +186,7 @@ export function BrandKitPage() {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <Link
-          to="/console"
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
-        >
-          <ArrowLeft size={16} />
-          {t("brandKit.backToDashboard")}
-        </Link>
-        <Link
-          to={`/projects/${projectId}`}
-          className="text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
-        >
-          {t("brandKit.backToProject")}
-        </Link>
-      </div>
-
-      <ProjectHeader project={summary.project} isPaused={summary.is_paused} />
+      <ProjectHeader project={summary.project} summary={summary} />
       <ProjectTabs projectId={projectId} />
 
       <div className="mx-auto max-w-3xl">

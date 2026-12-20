@@ -315,6 +315,7 @@ export interface Recommendation {
 
 export interface MonitoringSummary {
   run_id: number;
+  task_id?: string | null;
   status: "pending" | "running" | "completed" | "failed";
   summary: string;
   created_at: string;

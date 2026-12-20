@@ -201,7 +201,7 @@ export function CommunityPage() {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <ProjectHeader project={summary.project} />
+      <ProjectHeader project={summary.project} summary={summary} />
       <ProjectTabs projectId={projectId} />
       <div className="space-y-6">
         {/* KPI Cards */}
@@ -300,7 +300,7 @@ export function CommunityPage() {
 
         {/* Action Tips */}
         {!discussions?.length ? (
-          <ActionTip title={t("actionTip.communityNone")} severity="warning" actionLabel={t("chat.title")} actionTo="/chat" />
+          <ActionTip title={t("actionTip.communityNone")} severity="warning" actionLabel={t("chat.title")} actionTo={`/chat?project_id=${projectId}`} />
         ) : discussions.length >= 5 ? (
           <ActionTip title={t("actionTip.communityActive")} severity="success" actionLabel={t("nav.approvals")} actionTo="/approvals" />
         ) : null}

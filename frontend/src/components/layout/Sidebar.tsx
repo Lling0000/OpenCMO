@@ -18,6 +18,7 @@ import { useI18n } from "../../i18n";
 import type { TranslationKey } from "../../i18n";
 import { SettingsDialog } from "../settings/SettingsDialog";
 import { useAuth } from "../auth/useAuth";
+import { formatPlanLabel } from "../../utils/plan";
 
 const NAV: { to: string; labelKey: TranslationKey; icon: typeof LayoutDashboard }[] = [
   { to: "/console", labelKey: "nav.dashboard", icon: LayoutDashboard },
@@ -51,7 +52,7 @@ export function Sidebar({
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200/60 px-4">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200/60 px-4">
           <Link to="/console" className="group flex items-center gap-2.5 leading-tight" onClick={onClose}>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#d97c52] to-[#b85a32] text-white shadow-sm transition-transform group-hover:scale-105">
               <Sparkles size={15} />
@@ -68,7 +69,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="shrink-0 space-y-1 p-3">
           {[...NAV, ...(isAdmin ? [{ to: "/admin", labelKey: "trial.adminNav" as TranslationKey, icon: ShieldCheck }] : [])].map(({ to, labelKey, icon: Icon }) => {
             const active = to === "/console" ? pathname === to || pathname === "/workspace" : pathname.startsWith(to);
             return (
@@ -89,37 +90,48 @@ export function Sidebar({
           })}
         </nav>
 
-        {projects && projects.length > 0 && (
-          <div className="pt-4 pb-2 px-3">
-            <p className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400">
-              {t("nav.projects")}
-            </p>
-            <div className="space-y-0.5">
-              {projects.map((p) => (
-                <Link
-                  key={p.id}
-                  to={`/projects/${p.id}`}
-                  onClick={onClose}
-                  className={`group flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200 ${
-                    pathname === `/projects/${p.id}`
-                      ? "bg-black/[0.04] text-slate-900 font-medium"
-                      : "text-slate-600 hover:bg-black/[0.03] hover:text-slate-900"
-                  }`}
-                >
-                  <FolderOpen size={14} className="transition-colors text-slate-400 group-hover:text-slate-600" />
-                  <span className="truncate">{p.brand_name}</span>
-                </Link>
-              ))}
+        <div className="flex-1 overflow-y-auto px-3 pt-2 pb-2">
+          {projects && projects.length > 0 && (
+            <div className="border-t border-slate-200/70 pt-3">
+              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {t("nav.projects")}
+              </p>
+              <div className="space-y-0.5">
+                {projects.map((p) => {
+                  const projectActive =
+                    pathname === `/projects/${p.id}` || pathname.startsWith(`/projects/${p.id}/`);
+                  return (
+                    <Link
+                      key={p.id}
+                      to={`/projects/${p.id}`}
+                      onClick={onClose}
+                      className={`group flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200 ${
+                        projectActive
+                          ? "bg-slate-900/[0.07] font-semibold text-slate-950"
+                          : "text-slate-600 hover:bg-black/[0.03] hover:text-slate-900"
+                      }`}
+                    >
+                      <FolderOpen
+                        size={14}
+                        className={`shrink-0 transition-colors ${
+                          projectActive ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
+                        }`}
+                      />
+                      <span className="truncate">{p.brand_name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Settings button at bottom */}
-        <div className="p-3 mb-2">
+        <div className="shrink-0 border-t border-slate-200/60 p-3">
           {account && (
-            <div className="mb-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-500 ring-1 ring-slate-200">
-              <p className="font-semibold text-slate-700">{account.name}</p>
-              <p>{account.plan}</p>
+            <div className="mb-2 rounded-xl bg-white px-3 py-2 text-xs text-slate-500 ring-1 ring-slate-200/80">
+              <p className="truncate font-semibold text-slate-700">{account.name}</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">{formatPlanLabel(account.plan, t)}</p>
             </div>
           )}
           <button

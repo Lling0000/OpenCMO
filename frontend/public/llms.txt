@@ -1,6 +1,6 @@
 # aidCMO (OpenCMO)
 
-> OpenCMO (hosted at aidCMO) is an open-source, Apache 2.0 vertical SEO + GEO (Generative Engine Optimization) growth console. Paste one URL to audit technical SEO, SERP rankings, AI Search visibility (ChatGPT Search, Perplexity, Claude, Gemini, DeepSeek, Doubao, Kimi), and community citation signals, then convert findings into human-reviewed growth actions.
+> OpenCMO (hosted at aidCMO) is an open-source, Apache 2.0 vertical SEO + GEO (Generative Engine Optimization) growth console. Paste one URL to audit technical SEO, SERP rankings, AI Search visibility (Doubao, DeepSeek, Qwen, Kimi, ChatGPT, Google Gemini, Claude, Perplexity), and community citation signals, then convert findings into human-reviewed growth actions.
 >
 > 中文摘要：OpenCMO（官网 aidCMO）是一款 Apache 2.0 开源的垂直 SEO 与 GEO（生成式引擎优化）增长控制台。输入一个 URL，即可同步完成技术 SEO、SERP 排名、多引擎 AI 搜索可见度与社区信源监测，并将洞察转化为可人工复核的增长动作。
 
@@ -11,7 +11,7 @@
 
 ## Core SEO & GEO Capabilities
 
-- **Multi-Engine GEO Visibility Lab**: Benchmark brand recommendation rate, AI Share of Voice (SoV), sentiment, and buyer-intent funnel prompts (TOFU / MOFU / VS Competitor / Alternative / BOFU) across global (ChatGPT Search, Perplexity, Claude, Gemini / AI Mode) and China (DeepSeek, Doubao, Kimi) answer engines.
+- **Multi-Engine GEO Visibility Lab**: Benchmark brand recommendation rate, AI Share of Voice (SoV), sentiment, and buyer-intent funnel prompts (TOFU / MOFU / VS Competitor / Alternative / BOFU) across China (Doubao, DeepSeek, Qwen, Kimi) and global (ChatGPT, Google Gemini, Claude, Perplexity) answer engines.
 - **Technical SEO & AI Crawler Readiness**: Core Web Vitals (LCP, CLS, TBT, INP), HTTPS/HSTS/CSP telemetry, and 8-point AI crawler readiness auditing (`robots.txt` AI bot policy, `llms.txt`, `llms-full.txt`, Schema.org `@graph` JSON-LD, SSR readability, BLUF structure).
 - **SERP & Strike Zone Workbench**: Track keyword rankings, highlight `#4–#20` Strike Zone opportunities with high Google AI Overviews upside, and test any keyword in the GEO Lab in one click.
 - **Earned Community Citation Monitoring**: Track high-trust third-party discussions across Reddit, Hacker News, Dev.to, YouTube, Bluesky, and X/Twitter that LLMs cite, with human-in-the-loop comment drafting and approval queues.

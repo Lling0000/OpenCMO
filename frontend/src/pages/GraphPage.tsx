@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Link, useParams } from "react-router";
 import { useProjectSummary } from "../hooks/useProject";
 import { useGraphData, useExpansionStatus } from "../hooks/useGraphData";
@@ -20,21 +21,44 @@ export function GraphPage() {
   const isExpanding = expansion?.runtime_state === "running";
   const { data: graph, isLoading: loadingGraph } = useGraphData(projectId, isExpanding);
   const { t } = useI18n();
+  const competitorRef = useRef<HTMLDivElement>(null);
+  const expansionRef = useRef<HTMLDivElement>(null);
 
   if (isLoading) return <GraphSkeleton />;
   if (!summary) return <ErrorAlert message={t("common.projectNotFound")} />;
+
+  const scrollAndFocus = (el: HTMLDivElement | null) => {
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    const focusTarget = el.querySelector<HTMLElement>("button, input, a");
+    focusTarget?.focus({ preventScroll: true });
+  };
+
   const nodes = graph?.nodes ?? [];
   const competitorNodes = nodes.filter((node) => node.type === "competitor").length;
   const keywordNodes = nodes.filter((node) => node.type === "keyword").length;
   const competitorKeywordNodes = nodes.filter((node) => node.type === "competitor_keyword").length;
   const frontierNodes = nodes.filter((node) => node.depth != null && node.depth > 0 && node.explored === false).length;
-  const primaryAction = competitorNodes === 0
-    ? { label: t("graph.discoverCompetitors"), to: `/projects/${projectId}/graph` }
-    : frontierNodes > 0 || expansion?.runtime_state === "running"
-      ? { label: t("graph.continueExpansion"), to: `/projects/${projectId}/graph` }
-      : competitorKeywordNodes > keywordNodes
-        ? { label: t("graph.openKeywordGaps"), to: `/projects/${projectId}/serp` }
-        : { label: t("graph.runGeoScan"), to: `/projects/${projectId}/geo` };
+
+  const primaryAction:
+    | { kind: "scroll"; label: string; onClick: () => void }
+    | { kind: "link"; label: string; to: string } =
+    competitorNodes === 0
+      ? {
+          kind: "scroll",
+          label: t("graph.discoverCompetitors"),
+          onClick: () => scrollAndFocus(competitorRef.current),
+        }
+      : frontierNodes > 0 || expansion?.runtime_state === "running"
+        ? {
+            kind: "scroll",
+            label: t("graph.continueExpansion"),
+            onClick: () => scrollAndFocus(expansionRef.current),
+          }
+        : competitorKeywordNodes > keywordNodes
+          ? { kind: "link", label: t("graph.openKeywordGaps"), to: `/projects/${projectId}/serp` }
+          : { kind: "link", label: t("graph.runGeoScan"), to: `/projects/${projectId}/geo` };
+
   const topGap = competitorKeywordNodes > keywordNodes
     ? t("graph.briefCompetitorKeywordGap", { competitorKeywords: competitorKeywordNodes, keywords: keywordNodes })
     : competitorNodes === 0
@@ -45,7 +69,7 @@ export function GraphPage() {
 
   return (
     <div>
-      <ProjectHeader project={summary.project} isPaused={summary.is_paused} />
+      <ProjectHeader project={summary.project} summary={summary} />
       <ProjectTabs projectId={projectId} />
       <div className="space-y-6">
         <section className="rounded-3xl border border-slate-200/80 bg-slate-50 p-5">
@@ -65,13 +89,24 @@ export function GraphPage() {
                 })}
               </p>
             </div>
-            <Link
-              to={primaryAction.to}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
-            >
-              {primaryAction.label}
-              <ArrowRight size={15} />
-            </Link>
+            {primaryAction.kind === "scroll" ? (
+              <button
+                type="button"
+                onClick={primaryAction.onClick}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                {primaryAction.label}
+                <ArrowRight size={15} />
+              </button>
+            ) : (
+              <Link
+                to={primaryAction.to}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                {primaryAction.label}
+                <ArrowRight size={15} />
+              </Link>
+            )}
           </div>
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {[
@@ -90,7 +125,9 @@ export function GraphPage() {
         </section>
 
         {/* Expansion controls */}
-        <ExpansionControls projectId={projectId} />
+        <div ref={expansionRef} id="expansion-controls">
+          <ExpansionControls projectId={projectId} />
+        </div>
 
         {/* Graph */}
         {loadingGraph ? (
@@ -105,7 +142,9 @@ export function GraphPage() {
         )}
 
         {/* Competitor management */}
-        <CompetitorPanel projectId={projectId} />
+        <div ref={competitorRef} id="competitor-panel">
+          <CompetitorPanel projectId={projectId} />
+        </div>
       </div>
     </div>
   );

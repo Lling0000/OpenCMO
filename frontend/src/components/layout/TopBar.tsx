@@ -6,7 +6,7 @@ import { LOCALE_LABELS, SUPPORTED_LOCALES, type Locale } from "../../i18n/locale
 import { NotificationBell } from "./NotificationBell";
 
 export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
   const { locale, setLocale, t } = useI18n();
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
@@ -29,11 +29,8 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
     };
   }, [langMenuOpen]);
 
-  const userLabel = user?.name?.trim() || user?.email || "";
-  const userInitial = userLabel ? userLabel.charAt(0).toUpperCase() : "U";
-
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 backdrop-blur-xl transition-colors duration-300">
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 backdrop-blur-xl transition-colors duration-300">
       <button
         type="button"
         aria-label="Open navigation menu"
@@ -43,45 +40,21 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
         <Menu size={20} />
       </button>
       <div className="flex-1" />
-      <div className="flex items-center gap-2 sm:gap-2.5 pr-1 lg:pr-3">
+      <div className="flex items-center gap-2 pr-1 lg:pr-3">
         <NotificationBell />
 
-        {/* Custom language switcher (avoids native <select> double-arrow glitches) */}
-        <div ref={langMenuRef} className="relative flex items-center gap-1.5">
-          <div className="hidden items-center rounded-xl border border-slate-200/80 bg-slate-50/90 p-0.5 text-xs font-semibold sm:inline-flex">
-            <button
-              type="button"
-              onClick={() => setLocale("zh")}
-              className={`rounded-lg px-2.5 py-1 transition-all ${
-                locale === "zh"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              中文
-            </button>
-            <button
-              type="button"
-              onClick={() => setLocale("en")}
-              className={`rounded-lg px-2.5 py-1 transition-all ${
-                locale === "en"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              EN
-            </button>
-          </div>
-
+        {/* Single unified language switcher */}
+        <div ref={langMenuRef} className="relative">
           <button
             type="button"
             aria-label="Select language"
+            aria-haspopup="menu"
             aria-expanded={langMenuOpen}
             onClick={() => setLangMenuOpen((open) => !open)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
           >
             <Globe size={14} className="text-slate-400" />
-            <span className="sm:hidden">{LOCALE_LABELS[locale]}</span>
+            <span>{LOCALE_LABELS[locale]}</span>
             <ChevronDown
               size={13}
               className={`text-slate-400 transition-transform duration-200 ${langMenuOpen ? "rotate-180" : ""}`}
@@ -91,7 +64,7 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           {langMenuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-11 z-40 w-36 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1 shadow-xl shadow-slate-900/10"
+              className="absolute right-0 top-10 z-40 w-36 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-1 shadow-xl shadow-slate-900/10"
             >
               {SUPPORTED_LOCALES.map((item: Locale) => {
                 const active = item === locale;
@@ -120,24 +93,13 @@ export function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           )}
         </div>
 
-        {isAuthenticated && userLabel && (
-          <div className="hidden items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2.5 py-1.5 md:flex">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900 text-[11px] font-bold text-white">
-              {userInitial}
-            </span>
-            <span className="max-w-[140px] truncate text-xs font-semibold text-slate-700">
-              {userLabel}
-            </span>
-          </div>
-        )}
-
         {isAuthenticated && (
           <button
             type="button"
             onClick={logout}
-            className="group flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+            className="group flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95"
           >
-            <LogOut size={15} className="transition-transform group-hover:-translate-x-0.5" />
+            <LogOut size={14} className="transition-transform group-hover:-translate-x-0.5" />
             <span className="hidden sm:inline">{t("common.logout")}</span>
           </button>
         )}

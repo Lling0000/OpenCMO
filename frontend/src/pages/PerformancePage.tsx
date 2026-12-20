@@ -75,7 +75,7 @@ export function PerformancePage() {
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
-      <ProjectHeader project={projectSummary.project} />
+      <ProjectHeader project={projectSummary.project} summary={projectSummary} />
       <ProjectTabs projectId={projectId} />
       <div className="mb-8 flex items-center justify-between">
         <div>
