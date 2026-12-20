@@ -104,7 +104,7 @@ export function ProjectHeader({
   const pendingApprovals = pendingApprovalsProp ?? summary?.pending_approvals ?? 0;
 
   const setPause = useSetProjectPause();
-  const { data: monitors } = useMonitors();
+  const { data: monitors, isLoading: monitorsLoading } = useMonitors();
   const runMonitor = useRunMonitor();
   const createMonitor = useCreateMonitor();
 
@@ -117,15 +117,34 @@ export function ProjectHeader({
   const menuRef = useRef<HTMLDivElement>(null);
   const handledTriggerRef = useRef<number>(scanTriggerSignal ?? 0);
 
-  const projectMonitor = monitors?.find((m) => m.project_id === project.id);
-  const trackedTaskId = activeTaskId ?? latestMonitoring?.task_id ?? null;
-  const { data: polledTask } = useTaskPoll(activeTaskId);
+  // Reset transient per-project state when navigating between projects
+  useEffect(() => {
+    setActiveTaskId(null);
+    setDialogOpen(false);
+    setConflictActive(false);
+    setMenuOpen(false);
+    setBlogModalOpen(false);
+  }, [project.id]);
 
+  // Prefer an enabled full monitor, then any enabled monitor, then any project monitor
+  const projectMonitors = monitors?.filter((m) => m.project_id === project.id) ?? [];
+  const projectMonitor =
+    projectMonitors.find((m) => m.enabled && m.job_type === "full") ??
+    projectMonitors.find((m) => m.enabled) ??
+    projectMonitors[0];
+
+  const monitoringIsActive =
+    latestMonitoring?.status === "pending" || latestMonitoring?.status === "running";
+  const monitoringActiveTaskId = monitoringIsActive ? (latestMonitoring?.task_id ?? null) : null;
+  const trackedTaskId = activeTaskId ?? monitoringActiveTaskId;
+  const { data: polledTask } = useTaskPoll(trackedTaskId);
+
+  const polledIsTerminal =
+    polledTask?.status === "completed" || polledTask?.status === "failed";
   const isTaskRunning =
     polledTask?.status === "pending" ||
     polledTask?.status === "running" ||
-    latestMonitoring?.status === "pending" ||
-    latestMonitoring?.status === "running";
+    (monitoringIsActive && !polledIsTerminal);
 
   useEffect(() => {
     if (!polledTask?.status) return;
@@ -156,7 +175,17 @@ export function ProjectHeader({
     };
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (!blogModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setBlogModalOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [blogModalOpen]);
+
   const handleScanNow = async (force = false) => {
+    if (monitorsLoading) return;
     setConflictActive(false);
     try {
       if (projectMonitor) {
@@ -184,8 +213,12 @@ export function ProjectHeader({
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setConflictActive(true);
-        if (latestMonitoring?.task_id) {
-          setActiveTaskId(latestMonitoring.task_id);
+        const conflictTaskId =
+          typeof (err.payload as { task_id?: unknown } | undefined)?.task_id === "string"
+            ? (err.payload as { task_id: string }).task_id
+            : monitoringActiveTaskId;
+        if (conflictTaskId) {
+          setActiveTaskId(conflictTaskId);
         }
         toast.info(t("projectHeader.alreadyRunning"));
         return;
@@ -276,7 +309,7 @@ export function ProjectHeader({
 
   return (
     <>
-      <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-xs">
+      <section className="mb-3 rounded-2xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-xs">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Left: Identity + single status pill + subtle schedule/update meta */}
           <div className="min-w-0 flex-1">
@@ -354,7 +387,7 @@ export function ProjectHeader({
               <button
                 type="button"
                 onClick={() => void handleScanNow(false)}
-                disabled={scanBusy}
+                disabled={scanBusy || monitorsLoading}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {scanBusy ? (
@@ -500,7 +533,7 @@ export function ProjectHeader({
           onClick={() => setBlogModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">

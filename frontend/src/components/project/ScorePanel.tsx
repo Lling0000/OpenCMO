@@ -78,26 +78,29 @@ function KpiDrillCard({
 
   const body = (
     <div className="flex h-full flex-col justify-between">
-      <div className="flex items-center gap-2 pr-8">
-        <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${palette.icon}`}>
-          <Icon size={14} />
-        </span>
-        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-600">
-          {label}
-        </span>
-        {badge && (
-          <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white">
-            {badge}
+      <div>
+        <div className="flex items-center gap-2 pr-7">
+          <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${palette.icon}`}>
+            <Icon size={14} />
           </span>
-        )}
+          {badge && (
+            <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white">
+              {badge}
+            </span>
+          )}
+        </div>
+
+        <p className="mt-2.5 text-xs font-semibold tracking-wide text-slate-600">
+          {label}
+        </p>
+
+        <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
+          {value}
+        </p>
       </div>
 
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">
-        {value}
-      </p>
-
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <p className={`line-clamp-2 text-xs leading-4 font-medium ${palette.subtext}`}>
+      <div className="mt-2 flex items-end justify-between gap-1.5">
+        <p className={`line-clamp-2 text-[11.5px] leading-4 font-medium ${palette.subtext}`}>
           {subtext}
         </p>
         {to && (
@@ -115,12 +118,12 @@ function KpiDrillCard({
       {to ? (
         <Link
           to={to}
-          className={`group block h-full rounded-2xl border p-4 transition-all duration-150 hover:shadow-sm ${palette.card}`}
+          className={`group block h-full rounded-2xl border p-3.5 transition-all duration-150 hover:shadow-sm ${palette.card}`}
         >
           {body}
         </Link>
       ) : (
-        <article className={`h-full rounded-2xl border p-4 ${palette.card}`}>
+        <article className={`h-full rounded-2xl border p-3.5 ${palette.card}`}>
           {body}
         </article>
       )}

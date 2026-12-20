@@ -250,7 +250,10 @@ async def api_v1_run_monitor(monitor_id: int, request: Request):
     existing = await bg_service.find_active_task_by_dedupe_key(f"scan:monitor:{monitor_id}")
     if existing is not None:
         if not force:
-            return JSONResponse({"error": "Monitor is already running"}, status_code=409)
+            return JSONResponse(
+                {"error": "Monitor is already running", "task_id": existing["task_id"]},
+                status_code=409,
+            )
         # Force: mark the existing task as failed, then enqueue a new one
         await bg_service.fail_task(
             existing["task_id"],

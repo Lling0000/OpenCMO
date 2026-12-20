@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { ChevronDown, ChevronUp, History, PanelRightOpen, Rocket } from "lucide-react";
 import { useProjectSummary } from "../hooks/useProject";
@@ -30,6 +30,10 @@ export function ProjectPage() {
   const [scanTriggerSignal, setScanTriggerSignal] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<"scans" | "campaigns">("scans");
+
+  useEffect(() => {
+    setChatPrompt(undefined);
+  }, [projectId]);
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorAlert message={error.message} />;
@@ -66,7 +70,7 @@ export function ProjectPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div>
       <ProjectHeader
         project={project}
         summary={data}
@@ -77,14 +81,14 @@ export function ProjectPage() {
 
       <div
         className={`grid gap-5 ${
-          aiPanelOpen ? "xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.85fr)]" : ""
+          aiPanelOpen ? "xl:grid-cols-[minmax(0,1fr)_350px] 2xl:grid-cols-[minmax(0,1fr)_380px]" : ""
         }`}
       >
         {/* Left Main 3-Layer Closed-Loop Canvas */}
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-4">
           {/* Layer 1: 4 Clickable Core KPI Cards (GEO First) */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-xs">
-            <div className="mb-4 flex items-start justify-between gap-3">
+          <section className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs">
+            <div className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
                   {t("commandCenter.analytics.title")}
@@ -191,7 +195,7 @@ export function ProjectPage() {
 
         {/* Right Sticky Collapsible AI CMO Assistant Panel */}
         {aiPanelOpen && (
-          <aside className="h-[560px] min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-5.5rem)]">
+          <aside className="h-[520px] min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-14.5rem)] xl:min-h-[460px] xl:max-h-[700px]">
             <ProjectChatPanel
               projectId={projectId}
               projectName={project.brand_name}

@@ -14,6 +14,7 @@ import { ErrorAlert } from "../components/common/ErrorAlert";
 import { EmptyState } from "../components/common/EmptyState";
 import { useToast } from "../components/common/Toast";
 import { useI18n } from "../i18n";
+import { normalizeWebsiteUrl } from "../utils/url";
 
 export function ProjectMonitorsPage() {
   const { id } = useParams();
@@ -60,9 +61,12 @@ export function ProjectMonitorsPage() {
 
   const handleCreateMonitor = async (payload: { url: string; cron_expr: string }) => {
     try {
+      const sameProjectUrl =
+        normalizeWebsiteUrl(payload.url).replace(/\/+$/, "") ===
+        normalizeWebsiteUrl(data.project.url).replace(/\/+$/, "");
       const result = await createMonitor.mutateAsync({
         ...payload,
-        brand: data.project.brand_name,
+        ...(sameProjectUrl ? { brand: data.project.brand_name } : {}),
         locale: monitors[0]?.locale ?? locale,
       });
       toast.success(t("toast.monitorAdded"));
@@ -114,6 +118,18 @@ export function ProjectMonitorsPage() {
           </div>
         ) : (
           <div className="space-y-4">
+            <MonitorList
+              monitors={monitors}
+              onDelete={(monitorId) =>
+                deleteMonitor.mutate(monitorId, {
+                  onSuccess: () => toast.info(t("toast.monitorRemoved")),
+                  onError: (err) =>
+                    toast.error(err instanceof Error ? err.message : String(err)),
+                })
+              }
+              onTaskCreated={handleTaskCreated}
+            />
+
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -140,18 +156,6 @@ export function ProjectMonitorsPage() {
                 </div>
               )}
             </div>
-
-            <MonitorList
-              monitors={monitors}
-              onDelete={(monitorId) =>
-                deleteMonitor.mutate(monitorId, {
-                  onSuccess: () => toast.info(t("toast.monitorRemoved")),
-                  onError: (err) =>
-                    toast.error(err instanceof Error ? err.message : String(err)),
-                })
-              }
-              onTaskCreated={handleTaskCreated}
-            />
           </div>
         )}
       </div>

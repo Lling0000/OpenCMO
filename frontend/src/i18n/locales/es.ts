@@ -48,7 +48,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "insights.loading": "Cargando perspectivas...",
   "insights.view": "Ver",
   "insights.dismiss": "Descartar",
-  "project.categoryAuto": "Detectando…",
+  "project.categoryAuto": "Categoría automática",
   "project.overview": "Resumen",
   "project.reports": "Informes",
   "project.brandKit": "Kit de Marca",

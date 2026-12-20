@@ -72,6 +72,7 @@ def test_run_monitoring_workflow_persists_artifacts():
     assert findings
     assert recommendations
     assert latest is not None
+    assert latest["task_id"] == "task_monitor_1"
     assert latest["findings_count"] == len(findings)
     assert latest["recommendations_count"] == len(recommendations)
     assert findings[0]["metadata"]["status"] in {"confirmed", "likely", "hypothesis", "environment_limitation"}

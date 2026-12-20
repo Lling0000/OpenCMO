@@ -25,7 +25,7 @@ function ContextBadge({ context }: { context: ChatProjectContext }) {
         </span>
         <span className="flex-1" />
         <span className="text-[11px] text-indigo-400">
-          SEO {scores.seo != null ? `${Math.round(scores.seo * 100)}%` : "—"}
+          SEO {scores.seo != null ? `${Math.round(scores.seo <= 1 ? scores.seo * 100 : scores.seo)}%` : "—"}
           {" · "}GEO {scores.geo ?? "—"}
           {scores.community_hits != null ? ` · ${scores.community_hits} ${t("chat.discussions")}` : ""}
         </span>
@@ -83,9 +83,9 @@ export function ChatContainer({
   const [ragMode, setRagMode] = useState(() => localStorage.getItem("opencmo_rag_mode") || "auto");
 
   const ragOptions: Array<{ value: string; label: string }> = [
-    { value: "auto", label: t("knowledge.auto") },
-    { value: "only", label: t("knowledge.only") },
-    { value: "off", label: t("knowledge.off") },
+    { value: "auto", label: t("chat.ragAuto") },
+    { value: "only", label: t("chat.ragOnly") },
+    { value: "off", label: t("chat.ragOff") },
   ];
 
   const handleRagChange = (next: string) => {

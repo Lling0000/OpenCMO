@@ -142,7 +142,7 @@ export function ProjectContextCard({
                 key={s.label}
                 type="button"
                 onClick={() => onSuggest(s.prompt)}
-                className="rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-left text-xs font-medium leading-5 text-slate-700 transition-all hover:border-indigo-200 hover:bg-indigo-50/50 hover:text-indigo-700 active:scale-[0.99]"
+                className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-xs font-medium leading-5 text-slate-700 transition-all hover:border-indigo-200 hover:bg-indigo-50/50 hover:text-indigo-700 active:scale-[0.99]"
               >
                 {s.label}
               </button>

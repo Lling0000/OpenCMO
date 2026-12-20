@@ -2171,6 +2171,9 @@ export const zh: Partial<Record<TranslationKey, string>> = {
 
   // Compact AI CMO Panel
   "chat.ragLabel": "知识库",
+  "chat.ragAuto": "自动",
+  "chat.ragOnly": "仅知识库",
+  "chat.ragOff": "关闭",
   "chat.compactContextStatus": "关键词 {{keywords}} · 竞品 {{competitors}} · 发现项 {{findings}}",
   "chat.quickTestGeo": "实测豆包 / DeepSeek / ChatGPT 品牌可见度",
   "chat.quickTestGeoPrompt": "请针对 {{name}} 设计 5 个高转化意图提问，帮我诊断在豆包、DeepSeek、通义千问、Kimi 和 ChatGPT 中的可见度，并指出最优先补齐的内容缺口。",

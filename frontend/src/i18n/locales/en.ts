@@ -2192,7 +2192,10 @@ export const en = {
   "overview.expandAiPanel": "Open AI CMO panel",
 
   // Compact AI CMO Panel
-  "chat.ragLabel": "Knowledge",
+  "chat.ragLabel": "KB",
+  "chat.ragAuto": "Auto",
+  "chat.ragOnly": "KB Only",
+  "chat.ragOff": "Off",
   "chat.compactContextStatus": "{{keywords}} keywords · {{competitors}} competitors · {{findings}} findings",
   "chat.quickTestGeo": "Probe AI engine visibility (Doubao / DeepSeek / ChatGPT)",
   "chat.quickTestGeoPrompt": "Design 5 high-intent buyer prompts to test {{name}}'s visibility across Doubao, DeepSeek, Qwen, Kimi, and ChatGPT, and explain what content gaps to fix first.",

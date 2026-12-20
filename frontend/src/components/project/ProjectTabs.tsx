@@ -103,7 +103,7 @@ export function ProjectTabs({ projectId }: { projectId: number }) {
   const ActiveMoreIcon = activeMoreTab?.icon ?? MoreHorizontal;
 
   return (
-    <nav aria-label="Project navigation" className="mb-5">
+    <nav aria-label="Project navigation" className="mb-4">
       <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-xs">
         {/* Single-row 6 primary tabs */}
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">

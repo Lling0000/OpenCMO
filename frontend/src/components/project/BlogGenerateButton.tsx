@@ -36,6 +36,7 @@ export function BlogGenerateButton({
 }) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(defaultOpen);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [style, setStyle] = useState<BlogStyle>("launch");
   const [skillId, setSkillId] = useState<MarketingSkillId>("content_strategy");
   const [bilingual, setBilingual] = useState(false);
@@ -57,17 +58,18 @@ export function BlogGenerateButton({
   }, [projectId, qc, status]);
 
   const handleGenerate = async () => {
-    setShowConfig(false);
+    setSubmitError(null);
     try {
       const result = await blogGenerate.mutateAsync({ style, skill_id: skillId, bilingual, language: locale });
       setTaskId(result.task_id);
-    } catch {
-      // mutation error handled by TanStack
+      setShowConfig(false);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : t("blogGen.failed"));
     }
   };
 
-  // Running state
-  if (status === "running" || status === "pending") {
+  // Running or submitting state
+  if (blogGenerate.isPending || status === "running" || status === "pending") {
     return (
       <div className="space-y-1">
         <span className="flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600">
@@ -196,6 +198,12 @@ export function BlogGenerateButton({
           />
           <span className="text-xs text-slate-700">{t("blogGen.bilingual")}</span>
         </label>
+
+        {submitError && (
+          <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {submitError}
+          </p>
+        )}
 
         <div className="mt-3 flex gap-2">
           <button

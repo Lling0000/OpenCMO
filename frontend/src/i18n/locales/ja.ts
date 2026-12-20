@@ -57,7 +57,7 @@ export const ja: Partial<Record<TranslationKey, string>> = {
   "insights.dismiss": "非表示",
 
   // Project Tabs
-  "project.categoryAuto": "検出中…",
+  "project.categoryAuto": "自動判定",
   "project.overview": "概要",
   "project.reports": "レポート",
   "project.brandKit": "ブランドキット",

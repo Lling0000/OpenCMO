@@ -1004,6 +1004,7 @@ def test_api_v1_monitor_run_conflict(client):
         }
         resp = client.post(f"/api/v1/monitors/{mid}/run")
         assert resp.status_code == 409
+        assert resp.json()["task_id"] == "scan-conflict"
 
 
 def test_api_v1_create_monitor_syncs_scheduler(client):

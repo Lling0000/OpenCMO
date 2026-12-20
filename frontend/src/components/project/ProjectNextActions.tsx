@@ -192,13 +192,16 @@ export function ProjectNextActions({
 
   // Deduplicated & prioritized Top 3 actions (approvals > findings/insights > recommendations)
   const topActions = useMemo<UnifiedPriorityAction[]>(() => {
-    const seen = new Set<string>();
+    const seenTitles = new Set<string>();
+    const seenInsightIds = new Set<number>();
     const list: UnifiedPriorityAction[] = [];
 
     const addIfUnique = (item: UnifiedPriorityAction) => {
-      const fingerprint = `${item.title.trim().toLowerCase()}|${item.to ?? ""}`;
-      if (seen.has(fingerprint)) return;
-      seen.add(fingerprint);
+      if (item.insightId != null && seenInsightIds.has(item.insightId)) return;
+      const normalizedTitle = item.title.trim().toLowerCase();
+      if (seenTitles.has(normalizedTitle)) return;
+      if (item.insightId != null) seenInsightIds.add(item.insightId);
+      seenTitles.add(normalizedTitle);
       list.push(item);
     };
 
@@ -273,8 +276,9 @@ export function ProjectNextActions({
   // Specialist agents (core always visible when expanded; overseas channels hidden by default when count === 0)
   const specialistRows = useMemo<SpecialistAgentRow[]>(() => {
     const communityHits = latest.community?.total_hits ?? 0;
-    const seoScore = latest.seo?.health_score ?? latest.seo?.score ?? latest.seo?.performance_score;
-    const seoIssues = countMatches(feedItems, "seo") || (seoScore != null && seoScore < 0.9 ? 1 : 0);
+    const rawSeoScore = latest.seo?.health_score ?? latest.seo?.score ?? latest.seo?.performance_score;
+    const seoScorePct = rawSeoScore != null ? (rawSeoScore <= 1 ? rawSeoScore * 100 : rawSeoScore) : null;
+    const seoIssues = countMatches(feedItems, "seo") || (seoScorePct != null && seoScorePct < 90 ? 1 : 0);
     const geoSignals = countMatches(feedItems, "geo") || (latest.geo ? 1 : 0);
     const reportReady = hasReadyReport(latestReports);
     const reportCount =
@@ -421,18 +425,22 @@ export function ProjectNextActions({
   );
 
   const handleActionClick = async (action: UnifiedPriorityAction) => {
-    if (action.ctaType === "generate_content" && action.insightId) {
-      setQuickLoadingKey(action.key);
-      try {
-        await apiJson(`/projects/${projectId}/quick-generate`, {
-          method: "POST",
-          body: JSON.stringify({ insight_id: action.insightId }),
-        });
-        navigate("/approvals");
-      } catch {
-        if (action.to) navigate(action.to);
-      } finally {
-        setQuickLoadingKey(null);
+    if (action.ctaType === "generate_content") {
+      if (action.insightId) {
+        setQuickLoadingKey(action.key);
+        try {
+          await apiJson(`/projects/${projectId}/quick-generate`, {
+            method: "POST",
+            body: JSON.stringify({ insight_id: action.insightId }),
+          });
+          navigate("/approvals");
+        } catch {
+          navigate(action.to ?? `/projects/${projectId}/content`);
+        } finally {
+          setQuickLoadingKey(null);
+        }
+      } else {
+        navigate(action.to ?? `/projects/${projectId}/content`);
       }
       return;
     }
@@ -595,7 +603,7 @@ export function ProjectNextActions({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2 pl-11 sm:pl-0">
-                    {onDiscuss && (
+                    {onDiscuss && action.ctaType !== "start_chat" && (
                       <button
                         type="button"
                         onClick={() => onDiscuss(action.discussPrompt)}
