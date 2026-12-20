@@ -82,9 +82,12 @@ export function DashboardPage() {
         ["trial.scanUsage", `${usage.daily_scans.used}/${usage.daily_scans.limit}`, t("trial.dailyScans")],
         ["trial.reportUsage", `${usage.monthly_reports.used}/${usage.monthly_reports.limit}`, t("trial.monthlyReports")],
       ].map(([label, value, detail]) => (
-        <div key={label} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase text-slate-400">{t(label as never)}</p>
-          <p className="mt-2 text-2xl font-semibold text-slate-950">{value}</p>
+        <div
+          key={label}
+          className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all hover:border-slate-300/80 hover:shadow-[0_6px_20px_rgba(15,23,42,0.05)]"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{t(label as never)}</p>
+          <p className="mt-2 font-display text-2xl font-semibold text-slate-950 tabular-nums">{value}</p>
           <p className="mt-1 text-xs text-slate-500">{detail}</p>
         </div>
       ))}

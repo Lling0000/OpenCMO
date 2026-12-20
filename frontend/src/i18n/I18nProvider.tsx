@@ -26,7 +26,7 @@ function getInitialLocale(): Locale {
 
   const stored = localStorage.getItem("opencmo_lang");
   if (stored) return normalizeLocale(stored);
-  return normalizeLocale(navigator.language);
+  return "zh";
 }
 
 export interface I18nContextValue {

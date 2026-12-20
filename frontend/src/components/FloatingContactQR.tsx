@@ -12,7 +12,7 @@ import { MessageCircle, X } from "lucide-react";
 import { useI18n } from "../i18n";
 
 const DISMISS_STORAGE_KEY = "contact-qr-dismissed";
-const FADE_IN_DELAY_MS = 1500;
+const FADE_IN_DELAY_MS = 1200;
 const QR_ASSET = "/contact-qr.png";
 
 function readDismissed(): boolean {
@@ -51,7 +51,6 @@ function useHasHover(): boolean {
       mql.addEventListener("change", handler);
       return () => mql.removeEventListener("change", handler);
     }
-    // Safari < 14 fallback
     mql.addListener(handler);
     return () => mql.removeListener(handler);
   }, []);
@@ -73,7 +72,6 @@ export function FloatingContactQR() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Tap-outside collapse for touch devices.
   useEffect(() => {
     if (hasHover || !expanded) return;
     const onPointerDown = (event: globalThis.PointerEvent) => {
@@ -88,7 +86,6 @@ export function FloatingContactQR() {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [expanded, hasHover]);
 
-  // Escape collapses the open card.
   useEffect(() => {
     if (!expanded) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -142,7 +139,7 @@ export function FloatingContactQR() {
   return (
     <div
       ref={rootRef}
-      className={`fixed bottom-4 right-4 z-50 flex flex-col items-end transition-opacity duration-500 sm:bottom-6 sm:right-6 ${
+      className={`fixed bottom-3 right-3 z-40 flex flex-col items-end transition-opacity duration-500 sm:bottom-5 sm:right-5 ${
         visible ? "opacity-100" : "pointer-events-none opacity-0"
       }`}
       onPointerEnter={handlePointerEnter}
@@ -150,15 +147,6 @@ export function FloatingContactQR() {
       onFocus={handleFocus}
       onBlur={handleBlur}
     >
-      <button
-        type="button"
-        onClick={handleDismiss}
-        aria-label={t("contactQR.close")}
-        className="mb-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#0c2538]/85 text-white/75 shadow-[0_8px_20px_rgba(8,32,50,0.32)] backdrop-blur transition-colors hover:bg-[#082032] hover:text-white"
-      >
-        <X size={14} aria-hidden="true" />
-      </button>
-
       <div
         className={`grid origin-bottom-right transition-[grid-template-rows,opacity,transform] duration-300 ease-out ${
           expanded
@@ -172,42 +160,52 @@ export function FloatingContactQR() {
             id={panelId}
             role="dialog"
             aria-label={t("contactQR.heading")}
-            className="mb-3 w-[224px] rounded-3xl border border-white/10 bg-[#082032] p-4 text-white shadow-[0_24px_60px_rgba(8,32,50,0.32)] backdrop-blur sm:w-[248px] sm:p-5"
+            className="mb-2.5 w-[224px] rounded-2xl border border-white/12 bg-[#081a29]/95 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:w-[244px] sm:p-5"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e49b76]">
               {t("contactQR.heading")}
             </p>
-            <p className="mt-2 text-sm font-semibold leading-5 text-white">
+            <p className="mt-1.5 text-sm font-semibold leading-5 text-white">
               {t("contactQR.subheading")}
             </p>
-            <div className="mt-4 overflow-hidden rounded-2xl ring-1 ring-white/10">
+            <div className="mt-3.5 overflow-hidden rounded-xl bg-white p-1.5 ring-1 ring-white/10">
               <img
                 src={QR_ASSET}
                 alt={t("contactQR.imageAlt")}
                 width={240}
                 height={337}
                 loading="lazy"
-                className="block w-full h-auto"
+                className="block h-auto w-full rounded-lg"
               />
             </div>
           </div>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handlePillClick}
-        onKeyDown={handlePillKey}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        aria-label={t("contactQR.pillLabel")}
-        className="inline-flex items-center gap-2 rounded-full bg-[#082032] px-4 py-2.5 text-sm font-semibold text-[#f7ecde] shadow-[0_16px_40px_rgba(8,32,50,0.32)] transition-colors hover:bg-[#0c2538] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f45] focus-visible:ring-offset-2 focus-visible:ring-offset-[#08141f]"
-      >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#c96f45] text-white">
-          <MessageCircle size={15} aria-hidden="true" />
-        </span>
-        <span>{t("contactQR.pillLabel")}</span>
-      </button>
+      <div className="inline-flex items-center rounded-full border border-white/12 bg-[#081b2b]/92 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.36)] backdrop-blur-xl">
+        <button
+          type="button"
+          onClick={handlePillClick}
+          onKeyDown={handlePillKey}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          aria-label={t("contactQR.pillLabel")}
+          className="inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-xs font-semibold text-[#f7ecde] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f45] sm:text-sm"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#d97c52] to-[#b85a32] text-white sm:h-7 sm:w-7">
+            <MessageCircle size={13} aria-hidden="true" />
+          </span>
+          <span>{t("contactQR.pillLabel")}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label={t("contactQR.close")}
+          className="mr-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

@@ -73,7 +73,7 @@ type ServicePageContent = {
   finalSubtitle: TranslationKey;
 };
 
-const CONTACT_EMAIL = "hello@aidcmo.com";
+const CONTACT_EMAIL = "867762462f@gmail.com";
 
 const CONTACT_PROOFS = [
   "service.contact.heroProofEmail",

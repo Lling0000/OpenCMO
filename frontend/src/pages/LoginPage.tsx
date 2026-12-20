@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import { useAuth } from "../components/auth/useAuth";
 import { useI18n } from "../i18n";
+import { LOCALE_LABELS } from "../i18n/locale";
 import { resendVerificationCode } from "../api/auth";
 
 export function LoginPage() {
-  const { t, locale } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const auth = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const url = params.get("url") || "";
@@ -37,7 +39,6 @@ export function LoginPage() {
         email: result.email ?? email,
       });
       if (next && next !== "/console") verifyParams.set("next", next);
-      // Trigger a fresh code so the user does not have to hunt for the old one.
       void resendVerificationCode({ user_id: result.userId, locale }).catch(() => undefined);
       navigate(`/verify-email?${verifyParams.toString()}`, { replace: true });
       return;
@@ -46,59 +47,132 @@ export function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f6f7f9] px-4 py-10 text-slate-950">
-      <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <Link to="/" className="text-sm font-semibold text-slate-500">
-          OpenCMO
+    <div className="relative flex min-h-screen flex-col bg-[#07111c] text-white bg-hero-spotlight">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-hero-grid [mask-image:radial-gradient(ellipse_70%_55%_at_50%_20%,#000_20%,transparent_80%)]"
+      />
+
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+        <Link to="/" className="group inline-flex items-center gap-2.5 text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#d97c52] to-[#b85a32] text-white shadow-[0_8px_24px_rgba(201,111,69,0.3)] transition-transform group-hover:scale-105">
+            <Sparkles size={16} />
+          </span>
+          <span className="font-display text-base font-semibold tracking-tight">aidCMO</span>
         </Link>
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight">{t("trial.loginTitle")}</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">{t("trial.loginSubtitle")}</p>
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <label className="block">
-            <span className="text-sm font-medium text-slate-700">{t("trial.email")}</span>
-            <span className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5">
-              <Mail size={16} className="text-slate-400" />
-              <input
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                type="email"
-                autoComplete="email"
-                required
-                className="min-w-0 flex-1 outline-none"
-              />
-            </span>
-          </label>
-          <label className="block">
-            <span className="text-sm font-medium text-slate-700">{t("trial.password")}</span>
-            <span className="mt-1 flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5">
-              <Lock size={16} className="text-slate-400" />
-              <input
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                type="password"
-                autoComplete="current-password"
-                required
-                className="min-w-0 flex-1 outline-none"
-              />
-            </span>
-          </label>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+
+        <div className="flex items-center gap-3">
+          <div className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.05] p-0.5 text-xs font-semibold">
+            {(["zh", "en"] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLocale(code)}
+                className={`rounded-full px-2.5 py-1 transition-colors ${
+                  (locale === "zh" ? "zh" : "en") === code
+                    ? "bg-white/18 text-white"
+                    : "text-white/55 hover:text-white/85"
+                }`}
+              >
+                {LOCALE_LABELS[code]}
+              </button>
+            ))}
+          </div>
+          <Link
+            to="/"
+            className="hidden items-center gap-1.5 text-xs font-medium text-white/60 transition-colors hover:text-white sm:inline-flex"
           >
-            {loading ? t("trial.submitting") : t("trial.signIn")}
-            <ArrowRight size={16} />
-          </button>
-        </form>
-        <p className="mt-5 text-center text-sm text-slate-500">
-          {t("trial.needAccount")}{" "}
-          <Link to={url ? `/signup?url=${encodeURIComponent(url)}` : "/signup"} className="font-semibold text-slate-950">
-            {t("trial.startTrial")}
+            <ArrowLeft size={14} />
+            aidcmo.com
           </Link>
-        </p>
-      </section>
-    </main>
+        </div>
+      </header>
+
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-16 pt-4">
+        <section className="w-full max-w-md rounded-3xl border border-white/12 bg-[#0b1826]/90 p-7 shadow-[0_28px_90px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:p-8">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#e49b76]">
+            {locale === "zh" ? "OpenCMO 增长控制台" : "OpenCMO Console"}
+          </div>
+          <h1 className="font-display mt-4 text-3xl font-semibold tracking-tight text-white">
+            {t("trial.loginTitle")}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-white/62">{t("trial.loginSubtitle")}</p>
+
+          <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white/65">
+                {t("trial.email")}
+              </span>
+              <span className="mt-2 flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-3 transition-all focus-within:border-[#c96f45] focus-within:bg-white/[0.07] focus-within:ring-2 focus-within:ring-[#c96f45]/25">
+                <Mail size={16} className="shrink-0 text-white/40" />
+                <input
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  required
+                  className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
+                />
+              </span>
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white/65">
+                {t("trial.password")}
+              </span>
+              <span className="mt-2 flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-3 transition-all focus-within:border-[#c96f45] focus-within:bg-white/[0.07] focus-within:ring-2 focus-within:ring-[#c96f45]/25">
+                <Lock size={16} className="shrink-0 text-white/40" />
+                <input
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="shrink-0 text-white/45 transition-colors hover:text-white/80"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </span>
+            </label>
+
+            {error ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-5 text-rose-200"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0 text-rose-400" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#f7ecde] px-4 py-3 text-sm font-semibold text-[#081b2b] shadow-[0_8px_24px_rgba(247,236,222,0.16)] transition-all hover:bg-white active:scale-[0.99] disabled:opacity-60"
+            >
+              {loading ? t("trial.submitting") : t("trial.signIn")}
+              <ArrowRight size={16} />
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-white/55">
+            {t("trial.needAccount")}{" "}
+            <Link
+              to={url ? `/signup?url=${encodeURIComponent(url)}` : "/signup"}
+              className="font-semibold text-[#f7ecde] underline-offset-4 hover:text-white hover:underline"
+            >
+              {t("trial.startTrial")}
+            </Link>
+          </p>
+        </section>
+      </main>
+    </div>
   );
 }

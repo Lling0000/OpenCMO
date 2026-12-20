@@ -7,6 +7,7 @@ import {
   FolderOpen,
   ShieldCheck,
   Settings,
+  Sparkles,
   X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -46,16 +47,24 @@ export function Sidebar({
   return (
     <>
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-64 transform flex-col bg-[#f9f9f9] border-r border-[#ececec] transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-64 transform flex-col border-r border-slate-200/80 bg-[#f8fafc] transition-transform duration-200 lg:static lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-14 items-center justify-between px-4 mt-2">
-          <Link to="/console" className="text-lg font-semibold text-slate-800 tracking-tight" onClick={onClose}>
-            OpenCMO
+        <div className="flex h-16 items-center justify-between border-b border-slate-200/60 px-4">
+          <Link to="/console" className="group flex items-center gap-2.5 leading-tight" onClick={onClose}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#d97c52] to-[#b85a32] text-white shadow-sm transition-transform group-hover:scale-105">
+              <Sparkles size={15} />
+            </span>
+            <span className="font-display text-base font-semibold tracking-tight text-slate-900">OpenCMO</span>
           </Link>
-          <button className="text-slate-400 hover:text-slate-800 transition-colors lg:hidden" onClick={onClose}>
-            <X size={20} />
+          <button
+            type="button"
+            aria-label="Close sidebar"
+            className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-800 lg:hidden"
+            onClick={onClose}
+          >
+            <X size={18} />
           </button>
         </div>
 
@@ -67,13 +76,13 @@ export function Sidebar({
                 key={to}
                 to={to}
                 onClick={onClose}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition-all duration-200 ${
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-all duration-150 ${
                   active
-                    ? "bg-black/[0.04] text-slate-900"
-                    : "text-slate-600 hover:bg-black/[0.03] hover:text-slate-900 active:scale-[0.98]"
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 active:scale-[0.98]"
                 }`}
               >
-                <Icon size={18} className={`transition-colors ${active ? "text-slate-800" : "text-slate-500"}`} />
+                <Icon size={17} className={`shrink-0 transition-colors ${active ? "text-[#f7ecde]" : "text-slate-400"}`} />
                 {t(labelKey)}
               </Link>
             );

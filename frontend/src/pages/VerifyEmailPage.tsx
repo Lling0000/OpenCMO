@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, Mail, Sparkles } from "lucide-react";
 import { useAuth } from "../components/auth/useAuth";
 import { useI18n } from "../i18n";
 import { ApiError } from "../api/client";
@@ -213,13 +213,13 @@ export function VerifyEmailPage() {
 
   if (!Number.isFinite(userId) || userId <= 0) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f6f7f9] px-4 py-10 text-slate-950">
-        <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h1 className="text-2xl font-semibold">{t("verify.missingUser")}</h1>
-          <p className="mt-3 text-sm text-slate-600">{t("verify.missingUserBody")}</p>
+      <main className="flex min-h-screen items-center justify-center bg-[#07111c] bg-hero-spotlight px-4 py-10 text-white">
+        <section className="w-full max-w-md rounded-3xl border border-white/12 bg-[#0b1826]/90 p-7 shadow-[0_28px_90px_rgba(0,0,0,0.48)] backdrop-blur-xl">
+          <h1 className="font-display text-2xl font-semibold text-white">{t("verify.missingUser")}</h1>
+          <p className="mt-3 text-sm leading-6 text-white/65">{t("verify.missingUserBody")}</p>
           <Link
             to="/signup"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#f7ecde] px-5 py-2.5 text-sm font-semibold text-[#081b2b] transition-colors hover:bg-white"
           >
             {t("trial.startTrial")}
           </Link>
@@ -235,16 +235,19 @@ export function VerifyEmailPage() {
     : t("verify.resendCountdown", { seconds: cooldown });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f6f7f9] px-4 py-10 text-slate-950">
-      <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <Link to="/" className="text-sm font-semibold text-slate-500">
-          OpenCMO
+    <main className="flex min-h-screen items-center justify-center bg-[#07111c] bg-hero-spotlight px-4 py-10 text-white">
+      <section className="w-full max-w-md rounded-3xl border border-white/12 bg-[#0b1826]/90 p-7 shadow-[0_28px_90px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:p-8">
+        <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-white/80 hover:text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#d97c52] to-[#b85a32] text-white">
+            <Sparkles size={15} />
+          </span>
+          <span className="font-display">aidCMO</span>
         </Link>
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight">{t("verify.title")}</h1>
-        <p className="mt-2 flex items-center gap-2 text-sm leading-6 text-slate-500">
-          <Mail size={14} className="text-slate-400" />
+        <h1 className="font-display mt-6 text-3xl font-semibold tracking-tight text-white">{t("verify.title")}</h1>
+        <p className="mt-2 flex items-center gap-2 text-sm leading-6 text-white/62">
+          <Mail size={14} className="shrink-0 text-[#e49b76]" />
           <span>
-            {t("verify.subtitle")} <span className="font-semibold text-slate-700">{email}</span>
+            {t("verify.subtitle")} <span className="font-semibold text-white">{email}</span>
           </span>
         </p>
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
@@ -264,31 +267,31 @@ export function VerifyEmailPage() {
                 pattern="[0-9]*"
                 maxLength={1}
                 aria-label={t("verify.digitAria", { index: index + 1 })}
-                className="aspect-square w-full rounded-lg border border-slate-300 bg-white text-center text-xl font-semibold tracking-widest text-slate-900 outline-none focus:border-slate-950 focus:ring-2 focus:ring-slate-200"
+                className="aspect-square w-full rounded-xl border border-white/15 bg-white/[0.05] text-center font-display text-xl font-semibold tracking-widest text-white outline-none transition-all focus:border-[#c96f45] focus:bg-white/[0.09] focus:ring-2 focus:ring-[#c96f45]/25"
               />
             ))}
           </div>
-          {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
-          {info && !error && <p className="text-sm text-emerald-600">{info}</p>}
+          {error && <p className="text-sm text-rose-300" role="alert">{error}</p>}
+          {info && !error && <p className="text-sm text-emerald-300">{info}</p>}
           <button
             type="submit"
             disabled={submitting || code.length !== CODE_LENGTH}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#f7ecde] px-4 py-3 text-sm font-semibold text-[#081b2b] transition-colors hover:bg-white disabled:opacity-50"
           >
             {ctaLabel}
             <ArrowRight size={16} />
           </button>
         </form>
-        <div className="mt-5 flex items-center justify-between text-sm text-slate-500">
+        <div className="mt-5 flex items-center justify-between text-sm text-white/55">
           <button
             type="button"
             onClick={handleResend}
             disabled={!canResend}
-            className="font-semibold text-slate-700 disabled:cursor-not-allowed disabled:text-slate-400"
+            className="font-semibold text-[#f7ecde] transition-colors hover:text-white disabled:cursor-not-allowed disabled:text-white/30"
           >
             {resendLabel}
           </button>
-          <Link to="/login" className="font-semibold text-slate-500">
+          <Link to="/login" className="font-semibold text-white/60 transition-colors hover:text-white">
             {t("trial.signIn")}
           </Link>
         </div>

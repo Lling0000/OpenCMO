@@ -144,7 +144,7 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<LocalizedPublicPage locale="zh"><LandingPage /></LocalizedPublicPage>} />
       <Route path="/en" element={<LocalizedPublicPage locale="en"><LandingPage /></LocalizedPublicPage>} />
       <Route path="/zh" element={<LocalizedPublicPage locale="zh"><LandingPage /></LocalizedPublicPage>} />
       <Route path="/services" element={<ServicesPage />} />

@@ -9,6 +9,6 @@ export function useGitHubStats() {
     queryFn: getGitHubStats,
     staleTime: ONE_DAY_MS,
     gcTime: ONE_DAY_MS,
-    retry: 1,
+    retry: 0,
   });
 }

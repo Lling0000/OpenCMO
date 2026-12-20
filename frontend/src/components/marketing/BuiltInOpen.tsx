@@ -1,4 +1,4 @@
-import { ExternalLink, GitFork, Github, Star, Users } from "lucide-react";
+import { Code2, ExternalLink, GitFork, Github, KeyRound, Scale, Star, Users } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useGitHubStats } from "../../hooks/useGitHubStats";
 import { utcDate } from "../../utils/time";
@@ -34,19 +34,60 @@ function relativeTimeFrom(iso: string, locale: string): string {
   }
 }
 
-function FallbackBlock() {
+function OpenSourceHighlights() {
   const { t } = useI18n();
+  const highlights = [
+    {
+      icon: Scale,
+      accent: "bg-[#c96f45]/15 text-[#e49b76]",
+      title: t("landing.openSourceCardLicenseTitle"),
+      desc: t("landing.openSourceCardLicenseDesc"),
+    },
+    {
+      icon: KeyRound,
+      accent: "bg-[#86c8bc]/15 text-[#86c8bc]",
+      title: t("landing.openSourceCardQuickstartTitle"),
+      desc: t("landing.openSourceCardQuickstartDesc"),
+    },
+    {
+      icon: Code2,
+      accent: "bg-indigo-400/15 text-indigo-300",
+      title: t("landing.openSourceCardRepoTitle"),
+      desc: t("landing.openSourceCardRepoDesc"),
+    },
+  ];
+
   return (
-    <a
-      href={GITHUB_REPO}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/6 px-5 py-3 text-sm font-semibold text-white/90 transition-colors hover:border-white/25 hover:text-white"
-    >
-      <Github size={16} />
-      {t("landing.builtInOpen.fallbackStat")}
-      <ExternalLink size={14} />
-    </a>
+    <div className="mt-10 space-y-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {highlights.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.title}
+              className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 transition-colors hover:border-white/15 hover:bg-white/[0.05]"
+            >
+              <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.accent}`}>
+                <Icon size={18} />
+              </div>
+              <h3 className="mt-4 font-display text-lg font-semibold text-white">{item.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-white/62">{item.desc}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <a
+        href={GITHUB_REPO}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white/90 transition-all hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+      >
+        <Github size={16} />
+        {t("landing.builtInOpen.fallbackStat")}
+        <ExternalLink size={14} />
+      </a>
+    </div>
   );
 }
 
@@ -60,13 +101,13 @@ function StatCard({
   label?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-6 py-5">
-      <div className="flex items-center gap-3 text-white/80">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/8 text-white">
+    <div className="rounded-2xl border border-white/[0.09] bg-white/[0.04] px-6 py-5 transition-colors hover:border-white/18 hover:bg-white/[0.06]">
+      <div className="flex items-center gap-3.5 text-white/80">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.08] text-[#f7ecde]">
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="font-display text-2xl font-semibold tracking-tight text-white">{value}</p>
+          <p className="font-display text-2xl font-semibold tracking-tight text-white tabular-nums">{value}</p>
           {label ? <p className="text-xs text-white/60">{label}</p> : null}
         </div>
       </div>
@@ -76,44 +117,33 @@ function StatCard({
 
 export function BuiltInOpen() {
   const { t, locale } = useI18n();
-  const { data, isLoading, isError } = useGitHubStats();
+  const { data, isError } = useGitHubStats();
 
-  // Per Codex review fix: any null = full fallback (matches §1.3 spec
-  // "前端检测到 null → 整个 stat card 区域不渲染").
-  const anyNull =
-    !data
-    || data.stars === null
-    || data.contributors === null
-    || data.last_commit_iso === null;
-
-  const showFallback = isError || anyNull;
+  // Render live metrics only when all live GitHub fields are non-null.
+  // Otherwise display verified open-source highlights with zero empty skeleton hang.
+  const hasLiveStats =
+    !isError
+    && Boolean(data)
+    && data!.stars !== null
+    && data!.contributors !== null
+    && data!.last_commit_iso !== null;
 
   return (
-    <section className="border-y border-white/8 bg-[#06121d]">
+    <section className="border-y border-white/[0.07] bg-[#06101b]">
       <div className="mx-auto max-w-7xl px-4 py-20 lg:px-8">
         <div className="max-w-2xl">
-          <h2 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e49b76]">
+            {t("landing.openSourceEyebrow")}
+          </p>
+          <h2 className="font-display text-balance mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             {t("landing.builtInOpen.title")}
           </h2>
-          <p className="mt-4 text-base text-white/70">
+          <p className="mt-4 text-base leading-7 text-white/66">
             {t("landing.builtInOpen.subtitle")}
           </p>
         </div>
 
-        {isLoading ? (
-          <div className="mt-10 grid gap-4 sm:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="h-24 animate-pulse rounded-2xl border border-white/10 bg-white/5"
-              />
-            ))}
-          </div>
-        ) : showFallback ? (
-          <div className="mt-10">
-            <FallbackBlock />
-          </div>
-        ) : (
+        {hasLiveStats ? (
           <>
             <div className="mt-10 grid gap-4 sm:grid-cols-3">
               <StatCard
@@ -143,12 +173,14 @@ export function BuiltInOpen() {
                 href={GITHUB_REPO}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-white/80 transition-colors hover:text-white"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-white/80 transition-colors hover:text-[#f7ecde]"
               >
                 {t("landing.builtInOpen.cta")}
               </a>
             </div>
           </>
+        ) : (
+          <OpenSourceHighlights />
         )}
       </div>
     </section>

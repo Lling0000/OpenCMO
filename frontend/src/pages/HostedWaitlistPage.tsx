@@ -18,12 +18,12 @@ export function HostedWaitlistPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#08141f] text-white">
+    <div className="min-h-screen bg-[#07111c] text-white bg-hero-spotlight">
       <PublicSiteHeader items={PUBLIC_HOME_NAV} theme="dark" />
 
-      <main className="mx-auto max-w-5xl px-4 py-24 lg:px-8 lg:py-32">
+      <main className="mx-auto max-w-5xl px-4 py-20 lg:px-8 lg:py-28">
         <div className="text-center">
-          <p className="text-sm font-semibold uppercase tracking-wider text-white/55">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e49b76]">
             {t("landing.pathDeployedTitle")}
           </p>
         </div>
@@ -33,7 +33,9 @@ export function HostedWaitlistPage() {
         </div>
       </main>
 
-      <SiteFooter variant="public" />
+      <div className="mx-auto max-w-7xl px-4 lg:px-8">
+        <SiteFooter variant="public" />
+      </div>
     </div>
   );
 }

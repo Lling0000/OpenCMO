@@ -19,14 +19,23 @@
 /* Global Styles */
 @layer base {
   :root {
-    --background: #ffffff; /* ChatGPT main bg */
-    --foreground: #0f172a; /* Slate 900 */
-    --sidebar-bg: #f9f9f9; /* ChatGPT sidebar bg */
-    --border-subtle: rgba(0,0,0,0.06);
+    --background: #ffffff;
+    --foreground: #0f172a;
+    --sidebar-bg: #f8fafc;
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --brand-obsidian: #07111c;
+    --brand-obsidian-deep: #050c15;
+    --brand-terracotta: #c96f45;
+    --brand-sand: #f7ecde;
+    --brand-teal: #86c8bc;
   }
 
   * {
     border-color: var(--border-subtle);
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
@@ -34,29 +43,75 @@
     color: var(--foreground);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Subtle custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
   }
 }
 
-/* Utilities for Glassmorphism */
+/* Utilities for Glassmorphism & Atmosphere */
 @layer utilities {
   .font-display {
-    font-family: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+    font-family: "Space Grotesk", "Inter", "PingFang SC", ui-sans-serif, system-ui, sans-serif;
   }
 
   .font-editorial {
-    font-family: "Instrument Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+    font-family: "Instrument Sans", "Inter", "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
   .glass {
-    @apply bg-white/70 backdrop-blur-xl border border-white/50 shadow-[0_8px_30px_rgb(0,0,0,0.04)];
+    @apply bg-white/75 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(15,23,42,0.05)];
   }
   
   .glass-dark {
-    @apply bg-zinc-900/80 backdrop-blur-xl border border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)];
+    @apply bg-[#0a1826]/80 backdrop-blur-xl border border-white/10 shadow-[0_12px_40px_rgb(0,0,0,0.28)];
+  }
+
+  .bg-hero-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  .bg-hero-spotlight {
+    background-image:
+      radial-gradient(60% 48% at 50% 0%, rgba(201, 111, 69, 0.16) 0%, rgba(201, 111, 69, 0.03) 48%, transparent 100%),
+      radial-gradient(45% 40% at 85% 18%, rgba(134, 200, 188, 0.1) 0%, transparent 72%),
+      radial-gradient(40% 35% at 15% 22%, rgba(99, 102, 241, 0.09) 0%, transparent 70%);
   }
 
   .text-gradient {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-brand-400;
+  }
+
+  .text-gradient-warm {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-white via-[#f7ecde] to-[#e4a685];
   }
 
   .animate-float-slow {
