@@ -1,10 +1,28 @@
 import { useState } from "react";
 import { useParams } from "react-router";
 import {
-  BarChart3, ThumbsUp, MessageCircle, Repeat2, Eye,
-  RefreshCw, Plus, Trash2, ExternalLink, Globe,
+  BarChart3,
+  ThumbsUp,
+  MessageCircle,
+  Repeat2,
+  Eye,
+  RefreshCw,
+  Plus,
+  Trash2,
+  ExternalLink,
+  Globe,
+  Bookmark,
+  Quote,
+  AlertTriangle,
+  TrendingUp,
+  Ban,
 } from "lucide-react";
-import { usePerformance, useRefreshMetrics, useAddManualTracking, useDeleteManualTracking } from "../hooks/usePerformance";
+import {
+  usePerformance,
+  useRefreshMetrics,
+  useAddManualTracking,
+  useDeleteManualTracking,
+} from "../hooks/usePerformance";
 import { useProjectSummary } from "../hooks/useProject";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
@@ -14,7 +32,12 @@ import { useI18n } from "../i18n";
 import type { TranslationKey } from "../i18n";
 import { utcDate } from "../utils/time";
 
-function StatCard({ icon: Icon, label, value, color }: {
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  color,
+}: {
   icon: React.ElementType;
   label: string;
   value: number;
@@ -53,6 +76,11 @@ function enumFallback(value: string) {
   return value.replace(/_/g, " ");
 }
 
+function formatRatioPct(ratio: number | undefined): string {
+  if (typeof ratio !== "number" || Number.isNaN(ratio)) return "0.0%";
+  return `${(ratio * 100).toFixed(1)}%`;
+}
+
 export function PerformancePage() {
   const { id } = useParams();
   const projectId = Number(id);
@@ -71,7 +99,7 @@ export function PerformancePage() {
   if (error) return <ErrorAlert message={error.message} />;
   if (!data) return null;
 
-  const { summary, approvals, manual } = data;
+  const { summary, x_audit: xAudit, approvals, manual } = data;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
@@ -82,7 +110,7 @@ export function PerformancePage() {
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
             {t("perf.title")}
           </h1>
-          <p className="text-sm text-zinc-500 mt-1">
+          <p className="mt-1 text-sm text-zinc-500">
             {t("perf.subtitle")}
           </p>
         </div>
@@ -96,17 +124,209 @@ export function PerformancePage() {
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-2 gap-4 mb-8 sm:grid-cols-4">
-        <StatCard icon={BarChart3} label={t("perf.totalPublished")} value={summary.total_published} color="bg-violet-500" />
-        <StatCard icon={ThumbsUp} label={t("perf.totalLikes")} value={summary.total_likes} color="bg-rose-500" />
-        <StatCard icon={MessageCircle} label={t("perf.totalComments")} value={summary.total_comments} color="bg-blue-500" />
-        <StatCard icon={Repeat2} label={t("perf.totalShares")} value={summary.total_retweets} color="bg-emerald-500" />
+      <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatCard
+          icon={BarChart3}
+          label={t("perf.totalPublished")}
+          value={summary.total_published}
+          color="bg-violet-500"
+        />
+        <StatCard
+          icon={ThumbsUp}
+          label={t("perf.totalLikes")}
+          value={summary.total_likes}
+          color="bg-rose-500"
+        />
+        <StatCard
+          icon={MessageCircle}
+          label={t("perf.totalComments")}
+          value={summary.total_comments}
+          color="bg-blue-500"
+        />
+        <StatCard
+          icon={Repeat2}
+          label={t("perf.totalShares")}
+          value={summary.total_retweets}
+          color="bg-emerald-500"
+        />
       </div>
+
+      {/* X Deep Metrics Row */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          icon={Bookmark}
+          label={t("xGrowth.perf.totalBookmarks")}
+          value={summary.total_bookmarks ?? 0}
+          color="bg-amber-500"
+        />
+        <StatCard
+          icon={Quote}
+          label={t("xGrowth.perf.totalQuotes")}
+          value={summary.total_quotes ?? 0}
+          color="bg-sky-500"
+        />
+        <StatCard
+          icon={Eye}
+          label={t("xGrowth.perf.totalImpressions")}
+          value={summary.total_impressions ?? 0}
+          color="bg-indigo-500"
+        />
+      </div>
+
+      {/* X Performance Audit Card */}
+      {xAudit && (
+        <section className="mb-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                {t("xGrowth.perf.auditTitle")}
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {t("xGrowth.perf.auditSubtitle")}
+              </p>
+            </div>
+          </div>
+
+          {!xAudit.sufficient_sample && (
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-semibold">
+                  {t("xGrowth.perf.sampleHonesty", { count: xAudit.total_posts })}
+                </p>
+                {xAudit.sample_warning && (
+                  <p className="mt-0.5 text-amber-800">{xAudit.sample_warning}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Derived Ratios */}
+          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+              <p className="text-[11px] font-medium text-slate-500">
+                {t("xGrowth.perf.engagementRate")}
+              </p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {formatRatioPct(xAudit.ratios.engagement_rate)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+              <p className="text-[11px] font-medium text-slate-500">
+                {t("xGrowth.perf.replyRatio")}
+              </p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {formatRatioPct(xAudit.ratios.reply_ratio)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+              <p className="text-[11px] font-medium text-slate-500">
+                {t("xGrowth.perf.bookmarkRatio")}
+              </p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {formatRatioPct(xAudit.ratios.bookmark_ratio)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3">
+              <p className="text-[11px] font-medium text-slate-500">
+                {t("xGrowth.perf.quoteRate")}
+              </p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {formatRatioPct(xAudit.ratios.quote_rate)}
+              </p>
+            </div>
+          </div>
+
+          {/* Directives: Do More & Stop */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                <TrendingUp size={14} />
+                {t("xGrowth.perf.doMore")}
+              </div>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-emerald-900">
+                {xAudit.directives.do_more.map((line, idx) => (
+                  <li key={idx}>{line}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-rose-800">
+                <Ban size={14} />
+                {t("xGrowth.perf.stopDoing")}
+              </div>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-rose-900">
+                {xAudit.directives.stop.map((line, idx) => (
+                  <li key={idx}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Top & Bottom Posts if available */}
+          {(xAudit.top_posts.length > 0 || xAudit.bottom_posts.length > 0) && (
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {xAudit.top_posts.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {t("xGrowth.perf.topPosts")}
+                  </p>
+                  <div className="space-y-2">
+                    {xAudit.top_posts.map((p) => (
+                      <div
+                        key={p.approval_id}
+                        className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
+                      >
+                        <p className="line-clamp-2 font-medium text-slate-800">
+                          {p.content_preview || p.title}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                          <span>♥ {p.like_count}</span>
+                          <span>💬 {p.reply_count}</span>
+                          <span>🔖 {p.bookmark_count}</span>
+                          <span>🔁 {p.quote_count}</span>
+                          <span>👁 {p.impression_count}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {xAudit.bottom_posts.length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {t("xGrowth.perf.bottomPosts")}
+                  </p>
+                  <div className="space-y-2">
+                    {xAudit.bottom_posts.map((p) => (
+                      <div
+                        key={p.approval_id}
+                        className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 text-xs"
+                      >
+                        <p className="line-clamp-2 font-medium text-slate-800">
+                          {p.content_preview || p.title}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                          <span>♥ {p.like_count}</span>
+                          <span>💬 {p.reply_count}</span>
+                          <span>🔖 {p.bookmark_count}</span>
+                          <span>👁 {p.impression_count}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Manual tracking form */}
       {showForm && (
         <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
-          <h3 className="text-sm font-semibold text-slate-800 mb-3">{t("perf.trackExternal")}</h3>
+          <h3 className="mb-3 text-sm font-semibold text-slate-800">{t("perf.trackExternal")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <select
               value={formData.platform}
@@ -140,7 +360,7 @@ export function PerformancePage() {
               className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
             />
           </div>
-          <div className="mt-3 flex gap-2 justify-end">
+          <div className="mt-3 flex justify-end gap-2">
             <button
               onClick={() => setShowForm(false)}
               className="rounded-lg px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
@@ -168,7 +388,7 @@ export function PerformancePage() {
       {/* Published Content */}
       {approvals.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-500 mb-4">
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-slate-500">
             {t("perf.publishedVia")}
           </h2>
           <div className="space-y-3">
@@ -181,20 +401,26 @@ export function PerformancePage() {
                   className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm transition hover:shadow-md"
                 >
                   <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`inline-flex h-5 items-center rounded-md px-2 text-[10px] font-bold uppercase text-white ${PLATFORM_COLORS[item.channel] || "bg-slate-500"}`}>
-                          {PLATFORM_LABEL_KEYS[item.channel] ? t(PLATFORM_LABEL_KEYS[item.channel]!) : enumFallback(item.channel)}
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex items-center gap-2">
+                        <span
+                          className={`inline-flex h-5 items-center rounded-md px-2 text-[10px] font-bold uppercase text-white ${
+                            PLATFORM_COLORS[item.channel] || "bg-slate-500"
+                          }`}
+                        >
+                          {PLATFORM_LABEL_KEYS[item.channel]
+                            ? t(PLATFORM_LABEL_KEYS[item.channel]!)
+                            : enumFallback(item.channel)}
                         </span>
                         <span className="text-[10px] text-slate-400">
                           {item.decided_at ? utcDate(item.decided_at).toLocaleDateString() : ""}
                         </span>
                       </div>
-                      <h3 className="text-sm font-semibold text-slate-800 truncate">
+                      <h3 className="truncate text-sm font-semibold text-slate-800">
                         {item.title || t("perf.untitled")}
                       </h3>
                       {hasMetrics && (
-                        <div className="mt-2 flex gap-4">
+                        <div className="mt-2 flex flex-wrap gap-4">
                           {m.score != null && (
                             <span className="inline-flex items-center gap-1 text-xs text-slate-600">
                               <ThumbsUp size={12} /> {m.score}
@@ -213,6 +439,16 @@ export function PerformancePage() {
                           {m.retweet_count != null && (
                             <span className="inline-flex items-center gap-1 text-xs text-slate-600">
                               <Repeat2 size={12} /> {m.retweet_count}
+                            </span>
+                          )}
+                          {m.bookmark_count != null && (
+                            <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+                              <Bookmark size={12} /> {m.bookmark_count}
+                            </span>
+                          )}
+                          {m.quote_count != null && (
+                            <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+                              <Quote size={12} /> {m.quote_count}
                             </span>
                           )}
                           {m.impression_count != null && (
@@ -240,7 +476,10 @@ export function PerformancePage() {
                         className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                         title={t("perf.refreshMetrics")}
                       >
-                        <RefreshCw size={14} className={refreshMutation.isPending ? "animate-spin" : ""} />
+                        <RefreshCw
+                          size={14}
+                          className={refreshMutation.isPending ? "animate-spin" : ""}
+                        />
                       </button>
                     </div>
                   </div>
@@ -254,7 +493,7 @@ export function PerformancePage() {
       {/* Manual Tracking */}
       {manual.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-500 mb-4">
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-slate-500">
             {t("perf.manuallyTracked")}
           </h2>
           <div className="space-y-3">
@@ -264,17 +503,21 @@ export function PerformancePage() {
                 className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`inline-flex h-5 items-center rounded-md px-2 text-[10px] font-bold uppercase text-white ${PLATFORM_COLORS[item.platform] || "bg-slate-500"}`}>
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex items-center gap-2">
+                      <span
+                        className={`inline-flex h-5 items-center rounded-md px-2 text-[10px] font-bold uppercase text-white ${
+                          PLATFORM_COLORS[item.platform] || "bg-slate-500"
+                        }`}
+                      >
                         {item.platform}
                       </span>
                     </div>
-                    <h3 className="text-sm font-semibold text-slate-800 truncate">
+                    <h3 className="truncate text-sm font-semibold text-slate-800">
                       {item.title || item.url}
                     </h3>
                     {item.notes && (
-                      <p className="text-xs text-slate-500 mt-1">{item.notes}</p>
+                      <p className="mt-1 text-xs text-slate-500">{item.notes}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5">

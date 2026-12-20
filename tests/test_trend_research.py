@@ -182,3 +182,94 @@ def test_research_trend_platform_filter():
     # Should NOT have called algolia (HN) since we restricted to reddit
     assert not any("algolia" in u for u in call_urls)
     assert any("reddit" in u for u in call_urls)
+
+
+# ---------------------------------------------------------------------------
+# M1 Trend Research v2 tests
+# ---------------------------------------------------------------------------
+
+
+def test_extract_core_subject_and_compound_terms():
+    from opencmo.tools.trend_research import extract_compound_terms, extract_core_subject
+
+    core = extract_core_subject("What is the best tool for Claude Code review in 2026?")
+    assert core == "Claude Code review"
+    compounds = extract_compound_terms(core)
+    assert "Claude Code" in compounds
+
+    expanded = expand_queries("What is the best tool for Claude Code review in 2026?")
+    assert expanded[0] == "What is the best tool for Claude Code review in 2026?"
+    assert "Claude Code review" in expanded
+
+
+def test_discovery_velocity_and_floor_gate():
+    from opencmo.tools.community_providers import DiscussionHit
+    from opencmo.tools.trend_research import engagement_velocity_score, passes_discovery_floor
+
+    fresh = DiscussionHit(
+        platform="reddit", title="Viral AI tool", url="https://reddit.com/1",
+        engagement_score=0, raw_score=100, comments_count=20, age_days=2,
+        author="a", detail_id="1", extra_param_1="", extra_param_2="",
+        preview="Great launch", source="test",
+    )
+    stale = DiscussionHit(
+        platform="reddit", title="Old AI tool", url="https://reddit.com/2",
+        engagement_score=0, raw_score=100, comments_count=20, age_days=20,
+        author="a", detail_id="2", extra_param_1="", extra_param_2="",
+        preview="Old launch", source="test",
+    )
+    assert engagement_velocity_score(fresh, source_count=2) > engagement_velocity_score(stale, source_count=1)
+
+    # Single source with < 200 fails floor even if >= 25
+    assert not passes_discovery_floor([fresh])
+    # Single source >= 200 passes
+    mega = DiscussionHit(
+        platform="hackernews", title="Mega hit", url="https://hn.com/3",
+        engagement_score=0, raw_score=180, comments_count=40, age_days=1,
+        author="a", detail_id="3", extra_param_1="", extra_param_2="",
+        preview="Huge", source="test",
+    )
+    assert passes_discovery_floor([mega])
+    # Cross-platform >= 25 passes
+    hn_match = DiscussionHit(
+        platform="hackernews", title="Viral AI tool", url="https://hn.com/1",
+        engagement_score=0, raw_score=20, comments_count=5, age_days=2,
+        author="b", detail_id="h1", extra_param_1="", extra_param_2="",
+        preview="Cross-platform", source="test",
+    )
+    assert passes_discovery_floor([fresh, hn_match])
+
+
+def test_research_trend_discovery_mode():
+    with patch("opencmo.tools.community_providers._http_get_json", side_effect=_make_mock_http("all", "Claude Code")):
+        result = asyncio.run(_research_trend_impl("Claude Code", 30, "reddit,hackernews", "discovery"))
+    assert "# Trend Research: Claude Code" in result
+    assert "**Total discussions found**:" in result
+    assert "## Hot Quotes (Pulled Quotes)" in result
+    assert "## Pitch-vs-Pulse" in result
+    assert "## Content Angles" in result
+    assert "Rising & Breakout Clusters" in result
+
+
+def test_research_trend_discovery_honest_empty_floor():
+    import time
+
+    recent_utc = time.time() - 86400
+
+    async def _mock_low(url, params=None, headers=None):
+        if "reddit" in url:
+            return HttpResult(data={"data": {"children": [
+                {"data": {
+                    "title": "Tiny post",
+                    "permalink": "/r/test/comments/low1/post/",
+                    "score": 3, "num_comments": 1,
+                    "created_utc": recent_utc,
+                    "author": "user", "id": "low1",
+                    "subreddit": "test", "selftext": "Low engagement body text here",
+                }},
+            ], "after": None}}, error=None, status_code=200)
+        return HttpResult(data={"hits": []}, error=None, status_code=200)
+
+    with patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_low):
+        result = asyncio.run(_research_trend_impl("niche topic", 30, "reddit", "discovery"))
+    assert "honest discovery floor" in result

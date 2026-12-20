@@ -120,6 +120,7 @@ from opencmo.storage.competitors import (
 from opencmo.storage.discussions import (
     get_discussion_snapshots,
     get_tracked_discussions,
+    list_buying_leads,
     save_discussion_snapshot,
     upsert_tracked_discussion,
 )
@@ -280,6 +281,18 @@ from opencmo.storage.site_stats import (
     increment_site_counter,
 )
 
+# --- Social alerts ---
+from opencmo.storage.social_alerts import (
+    create_alert_rule,
+    delete_alert_rule,
+    get_alert_rule,
+    has_recent_alert_delivery,
+    list_alert_deliveries,
+    list_alert_rules,
+    record_alert_delivery,
+    update_alert_rule_triggered,
+)
+
 # --- Email verification codes ---
 from opencmo.storage.verifications import (
     DEFAULT_HOURLY_SEND_LIMIT,
@@ -364,7 +377,7 @@ __all__ = [
     "scan_params_hash", "scan_window_start", "SCAN_DEDUPE_WINDOW_SECONDS",
     # discussions
     "upsert_tracked_discussion", "save_discussion_snapshot",
-    "get_tracked_discussions", "get_discussion_snapshots",
+    "get_tracked_discussions", "get_discussion_snapshots", "list_buying_leads",
     # jobs
     "add_scheduled_job", "list_scheduled_jobs", "get_scheduled_job",
     "remove_scheduled_job", "update_scheduled_job", "update_job_last_run",
@@ -387,6 +400,11 @@ __all__ = [
     "get_system_setting",
     # site stats
     "get_site_counter", "increment_site_counter",
+    # social alerts
+    "list_alert_rules", "get_alert_rule", "create_alert_rule",
+    "update_alert_rule_triggered", "delete_alert_rule",
+    "record_alert_delivery", "list_alert_deliveries",
+    "has_recent_alert_delivery",
     # waitlist
     "add_to_waitlist", "count_waitlist", "is_valid_email",
     # email verification codes

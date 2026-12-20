@@ -1872,6 +1872,7 @@ from opencmo.web.routers.report import router as report_router
 from opencmo.web.routers.settings import router as settings_router
 from opencmo.web.routers.site import router as site_router
 from opencmo.web.routers.tasks import router as tasks_router
+from opencmo.web.routers.x_growth import router as x_growth_router
 
 app.include_router(legacy_router, prefix="/legacy")
 app.include_router(projects_router)
@@ -1894,6 +1895,7 @@ app.include_router(github_router)
 app.include_router(blog_gen_router)
 app.include_router(ai_models_router)
 app.include_router(knowledge_router)
+app.include_router(x_growth_router)
 from opencmo.rag.middleware import KnowledgeBodyLimitMiddleware
 
 app.add_middleware(KnowledgeBodyLimitMiddleware)

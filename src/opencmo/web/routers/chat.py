@@ -128,6 +128,13 @@ async def api_v1_chat_context(project_id: int, request: Request):
     return JSONResponse(ctx)
 
 
+_AGENT_CHANNEL_MEMORY_MAP = {
+    "Twitter Expert": "twitter",
+    "Reddit Expert": "reddit",
+    "Blog SEO Expert": "blog",
+}
+
+
 def _get_item_name(item) -> str:
     """Safely extract tool/handoff name from a RunItem."""
     raw = getattr(item, "raw_item", None)
@@ -617,12 +624,31 @@ async def api_v1_chat(request: Request):
                 raw_output = "".join(output_chunks).strip()
             if not raw_output:
                 raw_output = _extract_assistant_text(updated_items)
+            brand_overlay = ""
+            if project_id:
+                try:
+                    from opencmo.storage.brand_kit import (
+                        build_brand_kit_prompt,
+                        build_channel_memory_prompt,
+                    )
+
+                    bk_prompt = await build_brand_kit_prompt(project_id)
+                    mapped_channel = _AGENT_CHANNEL_MEMORY_MAP.get(agent_name)
+                    mem_prompt = (
+                        await build_channel_memory_prompt(project_id, channel=mapped_channel)
+                        if mapped_channel
+                        else ""
+                    )
+                    brand_overlay = "\n\n".join(p for p in (bk_prompt.strip(), mem_prompt.strip()) if p)
+                except Exception:
+                    brand_overlay = ""
             try:
                 review_result = await asyncio.wait_for(
                     review_marketing_output_with_metadata(
                         agent_name=agent_name,
                         user_message=message,
                         output_text=raw_output,
+                        brand_overlay=brand_overlay,
                     ),
                     timeout=_MARKETING_REVIEW_TIMEOUT_SECONDS,
                 )

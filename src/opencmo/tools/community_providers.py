@@ -6,6 +6,7 @@ import asyncio
 import html as html_mod
 import math
 import re
+import xml.etree.ElementTree as ET
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -65,6 +66,7 @@ class DiscussionHit:
     matched_terms: list[str] = field(default_factory=list)
     confidence: float = 0.5
     source_kind: str = "post"
+    metrics: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -155,6 +157,42 @@ async def _http_get_json(
             except Exception:
                 return HttpResult(data=None, error="parse_error", status_code=resp.status_code)
             return HttpResult(data=data, error=None, status_code=resp.status_code)
+        except httpx.TimeoutException:
+            last_result = HttpResult(data=None, error="timeout", status_code=None)
+            if attempt < profile.max_retries_on_429:
+                await asyncio.sleep(1.0)
+                continue
+        except Exception:
+            last_result = HttpResult(data=None, error="timeout", status_code=None)
+            break
+    return last_result
+
+
+async def _http_get_text(
+    url: str,
+    params: dict | None = None,
+    headers: dict | None = None,
+) -> HttpResult:
+    """Unified HTTP GET -> text (RSS/Atom/HTML) with configurable timeout and retry on 429."""
+    profile = _get_profile()
+    merged_headers = {"User-Agent": _USER_AGENT}
+    if headers:
+        merged_headers.update(headers)
+
+    last_result = HttpResult(data=None, error="timeout", status_code=None)
+    for attempt in range(1, profile.max_retries_on_429 + 1):
+        try:
+            async with httpx.AsyncClient(timeout=profile.http_timeout_seconds) as client:
+                resp = await client.get(url, params=params, headers=merged_headers)
+            if resp.status_code == 429:
+                last_result = HttpResult(data=None, error="rate_limited", status_code=429)
+                if attempt < profile.max_retries_on_429:
+                    await asyncio.sleep(2.0 * attempt)
+                    continue
+                return last_result
+            if resp.status_code >= 400:
+                return HttpResult(data=None, error=f"http_{resp.status_code}", status_code=resp.status_code)
+            return HttpResult(data=resp.text, error=None, status_code=resp.status_code)
         except httpx.TimeoutException:
             last_result = HttpResult(data=None, error="timeout", status_code=None)
             if attempt < profile.max_retries_on_429:
@@ -415,7 +453,92 @@ class RedditProvider(CommunityProvider):
     max_search_calls = 8
     recommended_max_details = 5
 
+    _RSS_USER_AGENT = "python:opencmo:0.1 (by /u/opencmo_monitor)"
+    _MAX_MULTIREDDIT_URL_BYTES = 7500
+
     # ---- internal parsers (tested separately) ----
+
+    @staticmethod
+    def parse_rss_response(xml_text: str, source: str) -> list[DiscussionHit]:
+        """Parse Reddit Atom .rss feed entries into DiscussionHit items."""
+        if not xml_text or not isinstance(xml_text, str):
+            return []
+        try:
+            root = ET.fromstring(xml_text)
+        except ET.ParseError:
+            return []
+
+        ns = "{http://www.w3.org/2005/Atom}"
+        entries = root.findall(f"{ns}entry") or root.findall("entry")
+        hits: list[DiscussionHit] = []
+        for entry in entries:
+            title_el = entry.find(f"{ns}title")
+            if title_el is None:
+                title_el = entry.find("title")
+            title = (title_el.text or "").strip() if title_el is not None else ""
+            if not title:
+                continue
+
+            link_el = entry.find(f"{ns}link")
+            if link_el is None:
+                link_el = entry.find("link")
+            url = (link_el.attrib.get("href", "") if link_el is not None else "").strip()
+
+            id_el = entry.find(f"{ns}id")
+            if id_el is None:
+                id_el = entry.find("id")
+            raw_id = (id_el.text or "").strip() if id_el is not None else ""
+            detail_id = raw_id.replace("t3_", "")
+            if "/comments/" in url:
+                detail_id = url.split("/comments/", 1)[1].split("/", 1)[0] or detail_id
+
+            cat_el = entry.find(f"{ns}category")
+            if cat_el is None:
+                cat_el = entry.find("category")
+            subreddit = (cat_el.attrib.get("term", "") if cat_el is not None else "").strip()
+            if not subreddit and "/r/" in url:
+                subreddit = url.split("/r/", 1)[1].split("/", 1)[0]
+
+            author = ""
+            author_el = entry.find(f"{ns}author")
+            if author_el is None:
+                author_el = entry.find("author")
+            if author_el is not None:
+                name_el = author_el.find(f"{ns}name")
+                if name_el is None:
+                    name_el = author_el.find("name")
+                if name_el is not None and name_el.text:
+                    author = name_el.text.strip().removeprefix("/u/").removeprefix("u/")
+
+            ts_el = entry.find(f"{ns}updated")
+            if ts_el is None:
+                ts_el = entry.find("updated")
+            if ts_el is None:
+                ts_el = entry.find(f"{ns}published") or entry.find("published")
+            ts_str = (ts_el.text or "").strip() if ts_el is not None else ""
+
+            content_el = entry.find(f"{ns}content")
+            if content_el is None:
+                content_el = entry.find("content")
+            raw_content = (content_el.text or "") if content_el is not None else ""
+            preview = _truncate(_strip_html(raw_content), 300)
+
+            hits.append(DiscussionHit(
+                platform="reddit",
+                title=title,
+                url=url or f"https://www.reddit.com/comments/{detail_id}",
+                engagement_score=0,
+                raw_score=0,
+                comments_count=0,
+                age_days=_age_days(ts_str),
+                author=author,
+                detail_id=detail_id or url,
+                extra_param_1=subreddit,
+                extra_param_2="",
+                preview=preview,
+                source=f"{source}:rss",
+            ))
+        return hits
 
     @staticmethod
     def parse_search_response(data: dict, source: str) -> list[DiscussionHit]:
@@ -495,10 +618,68 @@ class RedditProvider(CommunityProvider):
 
     # ---- paginated search helper ----
 
+    async def _rss_search(
+        self, query: str, source: str, limit: int = 25,
+    ) -> tuple[list[DiscussionHit], list[str]]:
+        """Atom .rss fallback for Reddit global search (bypasses .json TLS fingerprinting)."""
+        r = await _http_get_text(
+            "https://www.reddit.com/search.rss",
+            params={"q": query, "sort": "relevance", "limit": str(min(limit, 100))},
+            headers={"User-Agent": self._RSS_USER_AGENT},
+        )
+        if r.error or not isinstance(r.data, str):
+            return [], [f"{source} rss: {r.error or 'empty'}"]
+        return self.parse_rss_response(r.data, source), []
+
+    async def _rss_multireddit_search(
+        self, subreddits: list[str], query: str, source: str, limit: int = 25,
+    ) -> tuple[list[DiscussionHit], list[str]]:
+        """Batch subreddits into /r/a+b+c/new/.rss requests within URL length limits."""
+        if not subreddits:
+            return [], []
+        batches: list[list[str]] = []
+        current: list[str] = []
+        base_len = len("https://www.reddit.com/r//new/.rss")
+        current_len = base_len
+        for sub in subreddits:
+            clean_sub = sub.strip().removeprefix("/r/").removeprefix("r/")
+            if not clean_sub:
+                continue
+            add_len = len(clean_sub) + (1 if current else 0)
+            if current and current_len + add_len > self._MAX_MULTIREDDIT_URL_BYTES:
+                batches.append(current)
+                current = [clean_sub]
+                current_len = base_len + len(clean_sub)
+            else:
+                current.append(clean_sub)
+                current_len += add_len
+        if current:
+            batches.append(current)
+
+        terms = [t.lower() for t in query.split() if len(t) >= 2]
+        hits: list[DiscussionHit] = []
+        errors: list[str] = []
+        for batch in batches:
+            joined = "+".join(batch)
+            r = await _http_get_text(
+                f"https://www.reddit.com/r/{joined}/new/.rss",
+                params={"limit": str(min(limit, 100))},
+                headers={"User-Agent": self._RSS_USER_AGENT},
+            )
+            if r.error or not isinstance(r.data, str):
+                errors.append(f"r/{joined} {source} rss: {r.error or 'empty'}")
+                continue
+            parsed = self.parse_rss_response(r.data, source)
+            for h in parsed:
+                hay = f"{h.title} {h.preview}".lower()
+                if not terms or any(t in hay for t in terms):
+                    hits.append(h)
+        return hits, errors
+
     async def _paginated_search(
         self, query: str, source: str, pages: int, per_page: int, time_filter: str,
     ) -> tuple[list[DiscussionHit], list[str]]:
-        """Fetch multiple pages of Reddit search results."""
+        """Fetch multiple pages of Reddit search results with .rss fallback on 403/429."""
         all_hits: list[DiscussionHit] = []
         errors: list[str] = []
         after: str | None = None
@@ -516,6 +697,11 @@ class RedditProvider(CommunityProvider):
                 params=params,
             )
             if r.error:
+                if page == 0 and (r.status_code in (403, 429) or r.error == "rate_limited"):
+                    rss_hits, _ = await self._rss_search(query, source, limit=per_page)
+                    if rss_hits:
+                        all_hits.extend(rss_hits)
+                        break
                 errors.append(f"{source} page {page}: {r.error}")
                 break
             if r.data:
@@ -535,7 +721,7 @@ class RedditProvider(CommunityProvider):
     async def _subreddit_search(
         self, subreddit: str, query: str, source: str, per_page: int, time_filter: str,
     ) -> tuple[list[DiscussionHit], list[str]]:
-        """Search within a specific subreddit."""
+        """Search within a specific subreddit with .rss fallback on 403/429."""
         errors: list[str] = []
         r = await _http_get_json(
             f"https://www.reddit.com/r/{subreddit}/search.json",
@@ -545,6 +731,10 @@ class RedditProvider(CommunityProvider):
             },
         )
         if r.error:
+            if r.status_code in (403, 429) or r.error == "rate_limited":
+                rss_hits, _ = await self._rss_multireddit_search([subreddit], query, source, limit=per_page)
+                if rss_hits:
+                    return rss_hits, []
             return [], [f"r/{subreddit} {source}: {r.error}"]
         if r.data:
             return self.parse_search_response(r.data, source), errors
@@ -706,6 +896,38 @@ class HackerNewsProvider(CommunityProvider):
         return hits
 
     @staticmethod
+    def parse_comment_search_response(data: dict, source: str) -> list[DiscussionHit]:
+        hits: list[DiscussionHit] = []
+        for item in (data.get("hits") or []):
+            comment_html = item.get("comment_text", "")
+            if not comment_html:
+                continue
+            comment_clean = _strip_html(comment_html)
+            if not comment_clean:
+                continue
+            oid = str(item.get("objectID", ""))
+            story_id = str(item.get("story_id") or oid)
+            story_title = item.get("story_title") or _truncate(comment_clean, 100)
+            points = int(item.get("points") or 0)
+            hits.append(DiscussionHit(
+                platform="hackernews",
+                title=story_title,
+                url=f"https://news.ycombinator.com/item?id={oid}",
+                engagement_score=min(100, math.floor(points * 1.5)),
+                raw_score=points,
+                comments_count=0,
+                age_days=_age_days(item.get("created_at", "")),
+                author=item.get("author", ""),
+                detail_id=story_id,
+                extra_param_1=oid,
+                extra_param_2="",
+                preview=_truncate(comment_clean, 300),
+                source=f"{source}_comment",
+                source_kind="comment",
+            ))
+        return hits
+
+    @staticmethod
     def parse_comments_response(data: dict) -> list[dict]:
         profile = _get_profile()
         comments: list[dict] = []
@@ -725,24 +947,35 @@ class HackerNewsProvider(CommunityProvider):
     async def _paginated_search(
         self, query: str, source: str, pages: int, per_page: int,
         endpoint: str = "search",
+        tags: str = "story",
+        restrict_attrs: str | None = None,
     ) -> tuple[list[DiscussionHit], list[str]]:
         """Fetch multiple pages of HN search results."""
         all_hits: list[DiscussionHit] = []
         errors: list[str] = []
+        searchable_attrs = restrict_attrs or (
+            "comment_text" if tags == "comment" else "title,url,story_text"
+        )
 
         for page in range(pages):
             r = await _http_get_json(
                 f"https://hn.algolia.com/api/v1/{endpoint}",
                 params={
-                    "query": query, "tags": "story",
-                    "hitsPerPage": str(per_page), "page": str(page),
+                    "query": query,
+                    "tags": tags,
+                    "restrictSearchableAttributes": searchable_attrs,
+                    "hitsPerPage": str(per_page),
+                    "page": str(page),
                 },
             )
             if r.error:
                 errors.append(f"{source} page {page}: {r.error}")
                 break
             if r.data:
-                page_hits = self.parse_search_response(r.data, source)
+                if tags == "comment":
+                    page_hits = self.parse_comment_search_response(r.data, source)
+                else:
+                    page_hits = self.parse_search_response(r.data, source)
                 all_hits.extend(page_hits)
                 if not page_hits:
                     break
@@ -790,9 +1023,24 @@ class HackerNewsProvider(CommunityProvider):
                 spec.source,
                 pages=pages,
                 per_page=per_page,
+                tags="story",
+                restrict_attrs="title,url,story_text",
             )
             all_hits.extend(_apply_query_spec(hits, spec))
             errors.extend(errs)
+            await _delay()
+
+            # Comment-stream search for high-intent discussions in comments
+            comment_hits, comment_errs = await self._paginated_search(
+                spec.query,
+                spec.source,
+                pages=1,
+                per_page=per_page,
+                tags="comment",
+                restrict_attrs="comment_text",
+            )
+            all_hits.extend(_apply_query_spec(comment_hits, spec, source_kind="comment"))
+            errors.extend(comment_errs)
             await _delay()
 
             if profile.hn_include_date_sort:
@@ -802,15 +1050,18 @@ class HackerNewsProvider(CommunityProvider):
                     pages=1,
                     per_page=per_page,
                     endpoint="search_by_date",
+                    tags="story",
+                    restrict_attrs="title,url,story_text",
                 )
                 all_hits.extend(_apply_query_spec(hits, spec))
                 errors.extend(errs)
                 await _delay()
 
-        # Deduplicate
-        seen: dict[str, DiscussionHit] = {}
+        # Deduplicate (keep stories and distinct comment hits separate by source_kind + comment id)
+        seen: dict[tuple[str, str, str], DiscussionHit] = {}
         for h in all_hits:
-            key = (h.platform, h.detail_id)
+            dedup_id = h.extra_param_1 if h.source_kind == "comment" and h.extra_param_1 else h.detail_id
+            key = (h.platform, h.source_kind, dedup_id)
             existing = seen.get(key)
             if existing is None or _metric_value(h.raw_score) > _metric_value(existing.raw_score):
                 seen[key] = h
@@ -1045,7 +1296,7 @@ class DevtoProvider(CommunityProvider):
 
 
 class YouTubeProvider(CommunityProvider):
-    """YouTube community monitoring via Data API v3 or Tavily fallback."""
+    """YouTube community monitoring via Data API v3, yt-dlp, or Tavily fallback."""
     name = "youtube"
     status = "enabled"
     requires_auth = False
@@ -1060,6 +1311,11 @@ class YouTubeProvider(CommunityProvider):
         return bool(llm.get_key("YOUTUBE_API_KEY"))
 
     @staticmethod
+    def _has_ytdlp() -> bool:
+        from opencmo.tools.youtube_transcript import _has_ytdlp
+        return _has_ytdlp()
+
+    @staticmethod
     def _has_tavily() -> bool:
         from opencmo.tools.tavily_helper import tavily_available
 
@@ -1067,7 +1323,7 @@ class YouTubeProvider(CommunityProvider):
 
     @property
     def is_enabled(self) -> bool:
-        return self._has_api_key() or self._has_tavily()
+        return self._has_api_key() or self._has_ytdlp() or self._has_tavily()
 
     @staticmethod
     def parse_search_and_stats(
@@ -1195,6 +1451,54 @@ class YouTubeProvider(CommunityProvider):
 
         return self.parse_search_and_stats(items, stats_map, source), errors
 
+    async def _search_via_ytdlp(self, query: str, source: str) -> tuple[list[DiscussionHit], list[str]]:
+        profile = _get_profile()
+        max_results = getattr(profile, "youtube_max_results", 10)
+        try:
+            from opencmo.tools.youtube_transcript import search_youtube_ytdlp
+
+            items = await search_youtube_ytdlp(query, max_results=max_results)
+        except Exception as exc:
+            return [], [f"yt-dlp youtube {source}: {exc}"]
+
+        hits: list[DiscussionHit] = []
+        for item in items:
+            vid_id = str(item.get("id") or "")
+            title = str(item.get("title") or "")
+            if not vid_id or not title:
+                continue
+            view_count = int(item.get("view_count") or 0)
+            like_count = int(item.get("like_count") or 0)
+            comment_count = int(item.get("comment_count") or 0)
+            upload_date = str(item.get("upload_date") or "")
+            age = 0
+            if len(upload_date) == 8 and upload_date.isdigit():
+                iso = f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:8]}T00:00:00Z"
+                age = _age_days(iso)
+            raw_score = like_count + comment_count
+            hits.append(DiscussionHit(
+                platform="youtube",
+                title=title,
+                url=str(item.get("url") or f"https://www.youtube.com/watch?v={vid_id}"),
+                engagement_score=min(100, int(view_count / 1000 + like_count * 2 + comment_count * 5)),
+                raw_score=raw_score,
+                comments_count=comment_count,
+                age_days=age,
+                author=str(item.get("channel") or ""),
+                detail_id=vid_id,
+                extra_param_1=str(item.get("channel_id") or ""),
+                extra_param_2=str(item.get("channel") or ""),
+                preview=_truncate(str(item.get("description") or ""), 300),
+                source=f"{source}:ytdlp",
+                metrics={
+                    "view_count": view_count,
+                    "like_count": like_count,
+                    "comment_count": comment_count,
+                    "duration": int(item.get("duration") or 0),
+                },
+            ))
+        return hits, []
+
     async def _search_via_tavily(self, query: str, source: str) -> tuple[list[DiscussionHit], list[str]]:
         try:
             from opencmo.tools.tavily_helper import tavily_search
@@ -1223,6 +1527,7 @@ class YouTubeProvider(CommunityProvider):
         suggested: list[SuggestedQuery] = []
 
         use_api = self._has_api_key()
+        use_ytdlp = self._has_ytdlp()
         use_tavily = self._has_tavily()
 
         fallback_queries = [
@@ -1244,18 +1549,26 @@ class YouTubeProvider(CommunityProvider):
         query_specs = _get_query_specs(self.name, query_plan, fallback_queries)
 
         for spec in query_specs:
+            kind = "post"
             if use_api:
                 hits, errs = await self._search_via_api(spec.query, spec.source)
+            elif use_ytdlp:
+                hits, errs = await self._search_via_ytdlp(spec.query, spec.source)
+                if not hits and use_tavily:
+                    t_hits, t_errs = await self._search_via_tavily(spec.query, spec.source)
+                    if t_hits:
+                        hits, errs = t_hits, errs + t_errs
+                        kind = "external_search"
             elif use_tavily:
                 hits, errs = await self._search_via_tavily(spec.query, spec.source)
+                kind = "external_search"
             else:
                 hits, errs = [], []
                 suggested.append(SuggestedQuery(
                     platform="youtube", provider="youtube",
                     query=f'"{spec.query}" site:youtube.com',
-                    reason="no YOUTUBE_API_KEY or TAVILY_API_KEY",
+                    reason="no YOUTUBE_API_KEY, yt-dlp, or TAVILY_API_KEY",
                 ))
-            kind = "external_search" if use_tavily and not use_api else "post"
             all_hits.extend(_apply_query_spec(hits, spec, source_kind=kind))
             errors.extend(errs)
             await _delay()
@@ -1269,29 +1582,51 @@ class YouTubeProvider(CommunityProvider):
         return ProviderSearchResult(hits=list(seen.values()), errors=errors, suggested_queries=suggested)
 
     async def fetch_detail(self, hit: DiscussionHit) -> DiscussionDetail | None:
-        if not self._has_api_key() or not hit.detail_id:
+        if not hit.detail_id:
             return None
-        from opencmo import llm
-        api_key = llm.get_key("YOUTUBE_API_KEY", "")
-        profile = _get_profile()
-        max_comments = getattr(profile, "youtube_comments_per_post", 10)
-        r = await _http_get_json(
-            "https://www.googleapis.com/youtube/v3/commentThreads",
-            params={
-                "key": api_key, "part": "snippet",
-                "videoId": hit.detail_id,
-                "maxResults": str(min(max_comments, 100)),
-                "order": "relevance",
-            },
-        )
-        if r.error or not r.data:
+
+        comments: list[dict] = []
+        if self._has_api_key():
+            from opencmo import llm
+            api_key = llm.get_key("YOUTUBE_API_KEY", "")
+            profile = _get_profile()
+            max_comments = getattr(profile, "youtube_comments_per_post", 10)
+            r = await _http_get_json(
+                "https://www.googleapis.com/youtube/v3/commentThreads",
+                params={
+                    "key": api_key, "part": "snippet",
+                    "videoId": hit.detail_id,
+                    "maxResults": str(min(max_comments, 100)),
+                    "order": "relevance",
+                },
+            )
+            if not r.error and r.data:
+                comments = self.parse_comments_response(r.data)
+
+        highlights: list[str] = []
+        try:
+            from opencmo.tools.youtube_transcript import fetch_youtube_transcript_highlights
+
+            highlights = await fetch_youtube_transcript_highlights(
+                hit.detail_id,
+                query=hit.matched_query or hit.title,
+            )
+        except Exception:
+            highlights = []
+
+        if not comments and not highlights:
             return None
-        comments = self.parse_comments_response(r.data)
+
+        full_content = hit.preview[:1200]
+        if highlights:
+            block = "\n".join(highlights)
+            full_content = f"{full_content}\n\nTranscript highlights:\n{block}".strip()
+
         return DiscussionDetail(
             platform="youtube",
             detail_id=hit.detail_id,
             title=hit.title,
-            full_content=hit.preview[:2000],
+            full_content=_truncate(full_content, 2000),
             url=hit.url,
             comments=comments,
         )
@@ -1445,22 +1780,22 @@ class BlueskyProvider(CommunityProvider):
 class TwitterProvider(CommunityProvider):
     """Twitter/X community monitoring.
 
-    Primary: tweepy Bearer Token search (requires TWITTER_BEARER_TOKEN, 7-day window).
+    Primary: Pure async X API v2 client (requires TWITTER_BEARER_TOKEN or X_BEARER_TOKEN).
     Fallback: Tavily site-restricted search (requires TAVILY_API_KEY).
-    If neither key is set, degrades to suggested queries (same as old stub).
+    If neither key is set, degrades to suggested queries.
     """
     name = "twitter"
     status = "enabled"
     requires_auth = False  # graceful fallback chain, no hard requirement
     auth_env_vars: list[str] = []
-    capabilities = {"search"}
+    capabilities = {"search", "detail"}
     max_search_calls = 4
-    recommended_max_details = 0
+    recommended_max_details = 3
 
     @staticmethod
     def _has_bearer_token() -> bool:
         from opencmo import llm
-        return bool(llm.get_key("TWITTER_BEARER_TOKEN"))
+        return bool(llm.get_key("TWITTER_BEARER_TOKEN") or llm.get_key("X_BEARER_TOKEN"))
 
     @staticmethod
     def _has_tavily() -> bool:
@@ -1542,33 +1877,78 @@ class TwitterProvider(CommunityProvider):
             ))
         return hits
 
-    async def _search_via_tweepy(self, query: str, source: str) -> tuple[list[DiscussionHit], list[str]]:
-        errors: list[str] = []
-        try:
-            import tweepy
-        except ImportError:
-            return [], ["tweepy not installed"]
+    @staticmethod
+    def parse_x_api_tweets(tweets: list, source: str) -> list[DiscussionHit]:
+        hits: list[DiscussionHit] = []
+        for tweet in tweets:
+            text = getattr(tweet, "text", "") or ""
+            tweet_id = str(getattr(tweet, "id", "") or "")
+            like_count = int(getattr(tweet, "like_count", 0) or 0)
+            retweet_count = int(getattr(tweet, "retweet_count", 0) or 0)
+            reply_count = int(getattr(tweet, "reply_count", 0) or 0)
+            quote_count = int(getattr(tweet, "quote_count", 0) or 0)
+            bookmark_count = int(getattr(tweet, "bookmark_count", 0) or 0)
+            impression_count = int(getattr(tweet, "impression_count", 0) or 0)
+            raw_score = like_count + retweet_count + reply_count + quote_count
+            author_username = getattr(tweet, "author_username", "") or ""
+            created_at = getattr(tweet, "created_at", "") or ""
+            url = getattr(tweet, "url", "") or (
+                f"https://x.com/{author_username}/status/{tweet_id}"
+                if author_username
+                else f"https://x.com/i/status/{tweet_id}"
+            )
+            hits.append(DiscussionHit(
+                platform="twitter",
+                title=_truncate(text.split("\n")[0], 120),
+                url=url,
+                engagement_score=min(100, retweet_count * 3 + like_count + reply_count * 2 + quote_count * 2),
+                raw_score=raw_score,
+                comments_count=reply_count,
+                age_days=_age_days(created_at),
+                author=author_username,
+                detail_id=tweet_id,
+                extra_param_1=author_username,
+                extra_param_2=str(getattr(tweet, "conversation_id", "") or ""),
+                preview=_truncate(text, 300),
+                source=source,
+                metrics={
+                    "like_count": like_count,
+                    "retweet_count": retweet_count,
+                    "reply_count": reply_count,
+                    "quote_count": quote_count,
+                    "bookmark_count": bookmark_count,
+                    "impression_count": impression_count,
+                    "author_verified": bool(getattr(tweet, "author_verified", False)),
+                },
+            ))
+        return hits
+
+    async def _search_via_x_api(
+        self,
+        query: str,
+        source: str,
+        *,
+        lang: str | None = None,
+        sort_order: str = "relevancy",
+    ) -> tuple[list[DiscussionHit], list[str]]:
+        from opencmo.tools.x_api_client import XApiError, search_recent_tweets
 
         profile = _get_profile()
         max_results = getattr(profile, "twitter_max_results", 25)
+        x_query = f"{query} -is:retweet"
+        if lang:
+            x_query = f"{x_query} lang:{lang}"
         try:
-            from opencmo import llm
-            bearer_token = llm.get_key("TWITTER_BEARER_TOKEN", "")
-            client = tweepy.Client(bearer_token=bearer_token)
-            resp = client.search_recent_tweets(
-                query=f"{query} -is:retweet lang:en",
+            resp = await search_recent_tweets(
+                x_query,
                 max_results=min(max(10, max_results), 100),
-                tweet_fields=["created_at", "public_metrics", "author_id", "conversation_id"],
-                expansions=["author_id"],
+                sort_order=sort_order,
             )
-            users_map: dict[str, str] = {}
-            if resp.includes and "users" in resp.includes:
-                for u in resp.includes["users"]:
-                    users_map[str(u.id)] = u.username
-            tweets = resp.data or []
-            return self.parse_tweepy_results(tweets, users_map, source), errors
-        except Exception as e:
-            return [], [f"tweepy {source}: {e}"]
+            return self.parse_x_api_tweets(resp.tweets, source), []
+        except XApiError as exc:
+            return [], [f"x_api {source}: {exc}"]
+        except Exception as exc:
+            return [], [f"x_api {source}: {exc}"]
 
     async def _search_via_tavily(self, query: str, source: str) -> tuple[list[DiscussionHit], list[str]]:
         errors: list[str] = []
@@ -1598,7 +1978,7 @@ class TwitterProvider(CommunityProvider):
         all_hits: list[DiscussionHit] = []
         suggested: list[SuggestedQuery] = []
 
-        use_tweepy = self._has_bearer_token()
+        use_x_api = self._has_bearer_token()
         use_tavily = self._has_tavily()
 
         fallback_queries = [
@@ -1620,8 +2000,8 @@ class TwitterProvider(CommunityProvider):
         query_specs = _get_query_specs(self.name, query_plan, fallback_queries)
 
         for spec in query_specs:
-            if use_tweepy:
-                hits, errs = await self._search_via_tweepy(spec.query, spec.source)
+            if use_x_api:
+                hits, errs = await self._search_via_x_api(spec.query, spec.source)
             elif use_tavily:
                 hits, errs = await self._search_via_tavily(spec.query, spec.source)
             else:
@@ -1631,7 +2011,7 @@ class TwitterProvider(CommunityProvider):
                     query=f'"{spec.query}" site:x.com OR site:twitter.com',
                     reason="no TWITTER_BEARER_TOKEN or TAVILY_API_KEY",
                 ))
-            kind = "external_search" if use_tavily and not use_tweepy else "post"
+            kind = "external_search" if use_tavily and not use_x_api else "post"
             all_hits.extend(_apply_query_spec(hits, spec, source_kind=kind))
             errors.extend(errs)
             await _delay()
@@ -1643,6 +2023,59 @@ class TwitterProvider(CommunityProvider):
             if existing is None or _metric_value(h.raw_score) > _metric_value(existing.raw_score):
                 seen[h.detail_id] = h
         return ProviderSearchResult(hits=list(seen.values()), errors=errors, suggested_queries=suggested)
+
+    async def fetch_detail(self, hit: DiscussionHit) -> DiscussionDetail | None:
+        if not self._has_bearer_token():
+            return None
+        tweet_id = str(hit.detail_id or "").strip()
+        if not tweet_id or not tweet_id.isdigit():
+            return None
+        try:
+            from opencmo.tools.x_api_client import get_tweet_detail
+
+            tweet = await get_tweet_detail(tweet_id)
+            if tweet is None:
+                return None
+            return DiscussionDetail(
+                platform="twitter",
+                detail_id=tweet.id,
+                title=_truncate(tweet.text.split("\n")[0], 120),
+                full_content=_truncate(tweet.text, 2000),
+                url=tweet.url or hit.url,
+                comments=[],
+            )
+        except Exception:
+            return None
+
+    async def fetch_post_counts(
+        self,
+        query: str,
+        *,
+        granularity: str = "day",
+        start_time: str | None = None,
+        end_time: str | None = None,
+    ) -> dict:
+        if not self._has_bearer_token():
+            return {"available": False, "buckets": [], "total_tweet_count": 0}
+        try:
+            from opencmo.tools.x_api_client import get_tweet_counts
+
+            resp = await get_tweet_counts(
+                query,
+                granularity=granularity,
+                start_time=start_time,
+                end_time=end_time,
+            )
+            return {
+                "available": True,
+                "buckets": [
+                    {"start": b.start, "end": b.end, "tweet_count": b.tweet_count}
+                    for b in resp.buckets
+                ],
+                "total_tweet_count": resp.total_tweet_count,
+            }
+        except Exception as exc:
+            return {"available": False, "error": str(exc), "buckets": [], "total_tweet_count": 0}
 
 
 class LinkedInProvider(CommunityProvider):
@@ -1665,12 +2098,124 @@ class LinkedInProvider(CommunityProvider):
 
 class ProductHuntProvider(CommunityProvider):
     name = "producthunt"
-    status = "stub"
     requires_auth = True
     auth_env_vars = ["PRODUCTHUNT_TOKEN"]
-    capabilities: set[str] = set()
-    max_search_calls = 0
+    capabilities: set[str] = {"search"}
+    max_search_calls = 4
     recommended_max_details = 0
+
+    _GRAPHQL_URL = "https://api.producthunt.com/v2/api/graphql"
+    _POSTS_QUERY = """
+    query($first: Int!, $topic: String) {
+      posts(first: $first, order: RANKING, topic: $topic) {
+        edges {
+          node {
+            id
+            name
+            tagline
+            description
+            url
+            votesCount
+            commentsCount
+            createdAt
+            slug
+            user {
+              username
+            }
+          }
+        }
+      }
+    }
+    """
+
+    @staticmethod
+    def _has_token() -> bool:
+        from opencmo import llm
+        return bool(llm.get_key("PRODUCTHUNT_TOKEN"))
+
+    @property
+    def status(self) -> str:
+        return "enabled" if self._has_token() else "stub"
+
+    @property
+    def is_enabled(self) -> bool:
+        return self._has_token()
+
+    @staticmethod
+    def parse_graphql_posts(data: dict, source: str) -> list[DiscussionHit]:
+        hits: list[DiscussionHit] = []
+        posts_obj = (data.get("data") or {}).get("posts") or {}
+        edges = posts_obj.get("edges") or []
+        for edge in edges:
+            node = edge.get("node") if isinstance(edge, dict) else None
+            if not isinstance(node, dict):
+                continue
+            name = str(node.get("name") or "")
+            tagline = str(node.get("tagline") or "")
+            if not name and not tagline:
+                continue
+            title = f"{name} — {tagline}" if name and tagline else (name or tagline)
+            votes = int(node.get("votesCount") or 0)
+            comments = int(node.get("commentsCount") or 0)
+            raw_score = votes + comments
+            post_id = str(node.get("id") or node.get("slug") or "")
+            url = str(node.get("url") or f"https://www.producthunt.com/posts/{node.get('slug', '')}")
+            author = str((node.get("user") or {}).get("username") or "")
+            desc = str(node.get("description") or tagline)
+            hits.append(DiscussionHit(
+                platform="producthunt",
+                title=_truncate(title, 120),
+                url=url,
+                engagement_score=min(100, votes + comments * 2),
+                raw_score=raw_score,
+                comments_count=comments,
+                age_days=_age_days(str(node.get("createdAt") or "")),
+                author=author,
+                detail_id=post_id,
+                extra_param_1=str(node.get("slug") or ""),
+                extra_param_2="",
+                preview=_truncate(desc, 300),
+                source=source,
+                metrics={"votes_count": votes, "comments_count": comments},
+            ))
+        return hits
+
+    async def _graphql_search(
+        self,
+        token: str,
+        *,
+        topic: str | None = None,
+        first: int = 20,
+    ) -> tuple[dict | None, str | None]:
+        profile = _get_profile()
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": _USER_AGENT,
+        }
+        variables: dict[str, object] = {"first": first}
+        if topic:
+            variables["topic"] = topic
+        try:
+            async with httpx.AsyncClient(timeout=profile.http_timeout_seconds) as client:
+                resp = await client.post(
+                    self._GRAPHQL_URL,
+                    json={"query": self._POSTS_QUERY, "variables": variables},
+                    headers=headers,
+                )
+            if resp.status_code == 429:
+                return None, "rate_limited"
+            if resp.status_code >= 400:
+                return None, f"http_{resp.status_code}"
+            data = resp.json()
+            if isinstance(data, dict) and data.get("errors"):
+                return None, str(data["errors"][0].get("message", "graphql_error"))
+            return (data if isinstance(data, dict) else None), None
+        except httpx.TimeoutException:
+            return None, "timeout"
+        except Exception as exc:
+            return None, str(exc)
 
     async def search(
         self,
@@ -1678,12 +2223,61 @@ class ProductHuntProvider(CommunityProvider):
         category: str,
         query_plan: SearchQueryPlan | None = None,
     ) -> ProviderSearchResult:
-        # TODO: 使用 Product Hunt GraphQL API v2 实现搜索功能
-        # 实现思路：
-        # 1. 使用 GraphQL 查询 'posts'，通过 term 参数搜索品牌名称或类别。
-        # 2. 解析返回的数据，获取产品名称、Tagline、投票数 (votesCount)、评论数 (commentsCount) 和 URL。
-        # 3. 需处理 OAuth2 认证，在请求头中携带 PRODUCTHUNT_TOKEN。
-        return ProviderSearchResult()
+        if not self._has_token():
+            return ProviderSearchResult()
+
+        from opencmo import llm
+        token = llm.get_key("PRODUCTHUNT_TOKEN", "")
+        errors: list[str] = []
+        all_hits: list[DiscussionHit] = []
+
+        fallback_queries = [
+            QuerySpec(
+                query=brand_name,
+                source="brand_search",
+                intent_type="direct_mention",
+                matched_terms=[brand_name],
+                confidence=0.82,
+            ),
+            QuerySpec(
+                query=category,
+                source="category_search",
+                intent_type="opportunity",
+                matched_terms=[category],
+                confidence=0.5,
+            ),
+        ]
+        query_specs = _get_query_specs(self.name, query_plan, fallback_queries)
+
+        # Fetch ranking posts once, and optionally category topic posts
+        data, err = await self._graphql_search(token, first=25)
+        if err:
+            errors.append(f"producthunt: {err}")
+        elif data:
+            parsed = self.parse_graphql_posts(data, "producthunt_graphql")
+            for spec in query_specs:
+                terms = [t.lower() for t in (spec.matched_terms or [spec.query]) if t]
+                matched = [
+                    h for h in parsed
+                    if any(t in f"{h.title} {h.preview}".lower() for t in terms)
+                ]
+                if matched:
+                    all_hits.extend(_apply_query_spec(matched, spec))
+
+        topic_slug = re.sub(r"[^a-z0-9-]+", "-", category.lower()).strip("-")
+        if topic_slug:
+            t_data, t_err = await self._graphql_search(token, topic=topic_slug, first=15)
+            if not t_err and t_data:
+                t_parsed = self.parse_graphql_posts(t_data, f"producthunt_topic:{topic_slug}")
+                cat_spec = next((s for s in query_specs if s.intent_type != "direct_mention"), query_specs[0])
+                all_hits.extend(_apply_query_spec(t_parsed, cat_spec))
+
+        seen: dict[str, DiscussionHit] = {}
+        for h in all_hits:
+            existing = seen.get(h.detail_id)
+            if existing is None or _metric_value(h.raw_score) > _metric_value(existing.raw_score):
+                seen[h.detail_id] = h
+        return ProviderSearchResult(hits=list(seen.values()), errors=errors)
 
 
 class BlogSearchProvider(CommunityProvider):

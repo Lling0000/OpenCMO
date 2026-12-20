@@ -366,6 +366,20 @@ export interface Discussion {
   raw_score: number | null;
   comments_count: number | null;
   engagement_score: number | null;
+  intent_label?:
+    | "lead"
+    | "competitor_mention"
+    | "complaint"
+    | "question"
+    | "feature_request"
+    | "noise"
+    | string
+    | null;
+  sentiment?: "positive" | "neutral" | "negative" | "angry" | string | null;
+  relevance_score?: number | null;
+  is_breakout?: boolean | null;
+  intent_summary?: string | null;
+  canonical_story_key?: string | null;
   intent_type?: "direct_mention" | "competitor_mention" | "opportunity" | null;
   match_reason?: string | null;
   matched_query?: string | null;
@@ -687,4 +701,274 @@ export interface GitHubLeadStats {
   has_email: number;
   has_twitter: number;
   avg_score: number;
+}
+
+// X Growth & Social Intelligence
+export interface ProviderStatusItem {
+  name: string;
+  status: string;
+  is_enabled: boolean;
+  capabilities: string[];
+}
+
+export interface XRateLimitInfo {
+  endpoint: string;
+  limit: number;
+  remaining: number;
+  reset_epoch: number;
+  reset_seconds: number;
+}
+
+export interface XApiClientStatus {
+  bearer_configured: boolean;
+  bearer_masked: string;
+  oauth1_configured: boolean;
+  api_key_masked: string;
+  access_token_masked: string;
+  rate_limits: Record<string, XRateLimitInfo>;
+}
+
+export interface ProvidersStatusResponse {
+  providers: ProviderStatusItem[];
+  x_api: XApiClientStatus;
+}
+
+export interface TrendDiscoverRequest {
+  topic?: string;
+  time_window_days?: number;
+  platforms?: string;
+  mode?: "discovery" | "summary" | "comparative";
+}
+
+export interface TrendDiscoverResponse {
+  ok: boolean;
+  project_id: number;
+  topic: string;
+  time_window_days: number;
+  platforms: string;
+  mode: string;
+  briefing: string;
+}
+
+export interface XVolumeBucket {
+  start: string;
+  end: string;
+  tweet_count: number;
+}
+
+export interface XVolumeResponse {
+  ok: boolean;
+  query: string;
+  granularity: "minute" | "hour" | "day";
+  total_tweet_count: number;
+  buckets: XVolumeBucket[];
+  error?: string;
+  error_code?: string;
+}
+
+export interface CommunityLeadsResponse {
+  project_id: number;
+  count: number;
+  leads: Discussion[];
+}
+
+export interface CommunitySpikeInfo {
+  is_spike?: boolean;
+  ratio?: number;
+  spike_ratio?: number;
+  weighted_score?: number;
+  baseline_score?: number;
+  [key: string]: unknown;
+}
+
+export interface CommunityClassifyResponse {
+  ok: boolean;
+  project_id: number;
+  classified_count: number;
+  items: Discussion[];
+  spike: CommunitySpikeInfo;
+}
+
+export interface SocialAlertRule {
+  id: number;
+  project_id: number;
+  name: string;
+  channel_type: "webhook" | "slack" | "discord";
+  webhook_url: string;
+  secret_configured: boolean;
+  secret_masked: string;
+  labels: string[];
+  min_relevance: number;
+  spike_multiplier: number;
+  enabled: boolean;
+  created_at: string;
+  last_triggered_at: string | null;
+}
+
+export interface SocialAlertDelivery {
+  id: number;
+  rule_id: number;
+  project_id: number;
+  trigger_kind: string;
+  payload: Record<string, unknown>;
+  status: string;
+  error: string;
+  created_at: string;
+}
+
+export interface AlertsListResponse {
+  project_id: number;
+  rules: SocialAlertRule[];
+  deliveries: SocialAlertDelivery[];
+}
+
+export interface CreateAlertRulePayload {
+  name: string;
+  webhook_url: string;
+  channel_type: "webhook" | "slack" | "discord";
+  secret?: string;
+  labels?: string[];
+  min_relevance?: number;
+  spike_multiplier?: number;
+  enabled?: boolean;
+}
+
+export interface XCheckFlag {
+  code: string;
+  message: string;
+  severity: "error" | "warning";
+  post_index: number;
+}
+
+export interface XCheckResponse {
+  ok: boolean;
+  ready: boolean;
+  is_thread: boolean;
+  post_count: number;
+  limit: number;
+  weighted_len: number;
+  weighted_length: number;
+  weighted_lengths: number[];
+  errors: string[];
+  warnings: string[];
+  flags: XCheckFlag[];
+  slop_hits: string[];
+  bait_hits: string[];
+  hashtags: string[];
+  fixed_text?: string;
+  fixed_tweets?: string[];
+}
+
+export interface XCalendarItem {
+  id: number;
+  project_id: number;
+  run_id: number | null;
+  day_index: number;
+  scheduled_at: string;
+  channel: string;
+  post_format: "single" | "thread" | "quote" | string;
+  tier: "S" | "A" | "B" | string;
+  hook_id: string;
+  post_type: string;
+  content: string[] | { tweets?: string[]; quote_tweet_id?: string; text?: string };
+  reply_link: string;
+  lever: string;
+  end_cta: string;
+  visual_spec: string;
+  xcheck: Partial<XCheckResponse>;
+  status: string;
+  approval_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface XCalendarListResponse {
+  project_id: number;
+  count: number;
+  items: XCalendarItem[];
+}
+
+export interface XCalendarGeneratePayload {
+  topic?: string;
+  horizon_days?: number;
+  audience_archetype?: string;
+  goal?: string;
+}
+
+export interface XCalendarGenerateResponse {
+  run_id: number;
+  project_id: number;
+  topic: string;
+  horizon_days: number;
+  audience_archetype: string;
+  goal: string;
+  discovery_brief: Record<string, unknown>;
+  angles: Array<Record<string, unknown>>;
+  items: XCalendarItem[];
+}
+
+export interface XCalendarQueueResponse {
+  ok: boolean;
+  item: XCalendarItem;
+  approval: ApprovalRecord;
+}
+
+export interface XAuditPost {
+  approval_id: number;
+  approval_type: string;
+  title: string;
+  content_preview: string;
+  has_link: boolean;
+  decided_at: string;
+  like_count: number;
+  reply_count: number;
+  retweet_count: number;
+  quote_count: number;
+  bookmark_count: number;
+  impression_count: number;
+  engagements: number;
+  engagement_rate: number;
+  reply_ratio: number;
+  bookmark_ratio: number;
+  quote_rate: number;
+}
+
+export interface XPerformanceAudit {
+  project_id: number;
+  total_posts: number;
+  sufficient_sample: boolean;
+  sample_warning: string;
+  totals: {
+    likes: number;
+    replies: number;
+    retweets: number;
+    quotes: number;
+    bookmarks: number;
+    impressions: number;
+    engagements: number;
+  };
+  ratios: {
+    engagement_rate: number;
+    reply_ratio: number;
+    bookmark_ratio: number;
+    quote_rate: number;
+  };
+  top_posts: XAuditPost[];
+  bottom_posts: XAuditPost[];
+  directives: {
+    do_more: string[];
+    stop: string[];
+  };
+}
+
+export interface BrandVoiceProfile {
+  handle: string;
+  timezone: string;
+  positions: string[];
+  proof_points: string[];
+  sample_tweets: string[];
+  hashtag_rule: string;
+  watch_accounts: string[];
+  avoid_formats: string[];
+  calibrated_rules: Record<string, unknown>;
 }

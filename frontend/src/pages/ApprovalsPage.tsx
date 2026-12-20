@@ -116,11 +116,11 @@ export function ApprovalsPage() {
                 );
               }
             }}
-            onReject={() => {
+            onReject={(decisionNote = "") => {
               if (currentApproval) {
                 setActionError(null);
                 rejectMutation.mutate(
-                  { id: currentApproval.id },
+                  { id: currentApproval.id, decision_note: decisionNote },
                   {
                     onSuccess: () => toast.info(t("toast.rejected")),
                     onError: (err) => {

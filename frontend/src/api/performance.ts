@@ -1,4 +1,5 @@
 import { apiJson } from "./client";
+import type { XPerformanceAudit } from "../types";
 
 export interface PerformanceItem {
   id: number;
@@ -28,10 +29,14 @@ export interface PerformanceSummary {
   total_likes: number;
   total_comments: number;
   total_retweets: number;
+  total_bookmarks?: number;
+  total_quotes?: number;
+  total_impressions?: number;
 }
 
 export interface PerformanceData {
   summary: PerformanceSummary;
+  x_audit?: XPerformanceAudit;
   approvals: PerformanceItem[];
   manual: ManualTrackingItem[];
 }

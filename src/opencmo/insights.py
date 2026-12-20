@@ -10,8 +10,13 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 from opencmo import storage
+from opencmo.tools.social_intelligence import (
+    detect_discussion_spike,
+    dispatch_alert_webhook,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -257,6 +262,203 @@ async def _detect_community_buzz(project_id: int) -> list[Insight]:
     return insights[:3]  # Top 3 only
 
 
+def _parse_utc_timestamp(ts: str | None) -> datetime | None:
+    if not ts:
+        return None
+    raw = str(ts).strip()
+    if not raw:
+        return None
+    try:
+        normalized = raw.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+async def _is_alert_in_cooldown(
+    rule: dict,
+    trigger_kind: str,
+    cooldown_minutes: int = 60,
+) -> bool:
+    last_ts = _parse_utc_timestamp(rule.get("last_triggered_at"))
+    if last_ts is not None:
+        if datetime.now(timezone.utc) - last_ts < timedelta(minutes=cooldown_minutes):
+            return True
+    rule_id = rule.get("id")
+    if rule_id is not None:
+        try:
+            if await storage.has_recent_alert_delivery(
+                int(rule_id), trigger_kind, cooldown_minutes=cooldown_minutes
+            ):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+async def _detect_buying_leads_and_spikes(project_id: int) -> list[Insight]:
+    """Detect buying leads, competitor mentions, and weighted discussion spikes, and dispatch matching alerts."""
+    discussions = await storage.get_tracked_discussions(project_id)
+    if not discussions:
+        return []
+
+    now = datetime.now(timezone.utc)
+    recent_cutoff = now - timedelta(hours=24)
+    recent_discussions: list[dict] = []
+    for d in discussions:
+        ts = _parse_utc_timestamp(d.get("last_checked_at") or d.get("first_seen_at") or d.get("created_at"))
+        if ts is None or ts >= recent_cutoff:
+            recent_discussions.append(d)
+
+    if not recent_discussions:
+        return []
+
+    insights: list[Insight] = []
+
+    leads = sorted(
+        (
+            d for d in recent_discussions
+            if (d.get("intent_label") or "") == "lead"
+            and float(d.get("relevance_score") or 0) >= 50
+        ),
+        key=lambda d: (float(d.get("relevance_score") or 0), d.get("engagement_score") or 0),
+        reverse=True,
+    )
+    for d in leads[:3]:
+        rel = int(round(float(d.get("relevance_score") or 0)))
+        title_short = str(d.get("title") or "")[:60]
+        summary_text = str(d.get("intent_summary") or title_short)
+        insights.append(Insight(
+            project_id=project_id,
+            insight_type="lead",
+            severity="warning" if rel >= 80 else "info",
+            title=f"Buying lead on {d.get('platform', 'community')}: {title_short}",
+            summary=f"{summary_text} (relevance {rel}/100).",
+            action_type="navigate",
+            action_params=json.dumps({
+                "route": f"/projects/{project_id}/community",
+                "url": d.get("url", ""),
+            }),
+        ))
+
+    competitor_mentions = sorted(
+        (
+            d for d in recent_discussions
+            if (d.get("intent_label") or "") == "competitor_mention"
+            and float(d.get("relevance_score") or 0) >= 50
+        ),
+        key=lambda d: (float(d.get("relevance_score") or 0), d.get("engagement_score") or 0),
+        reverse=True,
+    )
+    for d in competitor_mentions[:2]:
+        rel = int(round(float(d.get("relevance_score") or 0)))
+        title_short = str(d.get("title") or "")[:60]
+        summary_text = str(d.get("intent_summary") or title_short)
+        insights.append(Insight(
+            project_id=project_id,
+            insight_type="competitor_mention",
+            severity="info",
+            title=f"Competitor mention on {d.get('platform', 'community')}: {title_short}",
+            summary=f"{summary_text} (relevance {rel}/100).",
+            action_type="navigate",
+            action_params=json.dumps({
+                "route": f"/projects/{project_id}/community",
+                "url": d.get("url", ""),
+            }),
+        ))
+
+    spike = await detect_discussion_spike(project_id, recent_discussions)
+    if spike.get("is_spike"):
+        ratio = float(spike.get("ratio") or 0.0)
+        insights.append(Insight(
+            project_id=project_id,
+            insight_type="community_spike",
+            severity="critical" if ratio >= 3.0 else "warning",
+            title=f"Community discussion spike ({spike['mention_count']} mentions, {ratio:.1f}x baseline)",
+            summary=(
+                f"Weighted spike score {spike['weighted_score']} across "
+                f"{spike['author_count']} distinct sources/authors."
+            ),
+            action_type="navigate",
+            action_params=json.dumps({"route": f"/projects/{project_id}/community"}),
+        ))
+
+    # Dispatch webhook alerts for enabled rules (with cooldown/dedup)
+    try:
+        rules = await storage.list_alert_rules(project_id, enabled_only=True)
+    except Exception:
+        rules = []
+
+    for rule in rules:
+        rule_labels = {lbl.lower() for lbl in (rule.get("labels") or [])}
+        min_rel = int(rule.get("min_relevance") or 0)
+        spike_mult = float(rule.get("spike_multiplier") or 2.0)
+        dispatched = False
+
+        # Spike alert check
+        if (
+            spike.get("is_spike")
+            and float(spike.get("ratio") or 0.0) >= spike_mult
+            and (not rule_labels or "community_spike" in rule_labels or "spike" in rule_labels)
+        ):
+            if not await _is_alert_in_cooldown(rule, "community_spike"):
+                try:
+                    await dispatch_alert_webhook(
+                        rule,
+                        {
+                            "trigger_kind": "community_spike",
+                            "title": f"Community discussion spike ({spike['mention_count']} mentions)",
+                            "summary": (
+                                f"Weighted score {spike['weighted_score']} "
+                                f"({spike['ratio']:.1f}x baseline)."
+                            ),
+                            "spike": spike,
+                        },
+                    )
+                    dispatched = True
+                except Exception:
+                    logger.exception("Spike webhook dispatch failed for rule %s", rule.get("id"))
+
+        if dispatched:
+            continue
+
+        # Discussion-level alert check
+        candidates = sorted(
+            (
+                d for d in recent_discussions
+                if (d.get("intent_label") or "").lower() not in {"", "noise"}
+                and float(d.get("relevance_score") or 0) >= min_rel
+                and (not rule_labels or (d.get("intent_label") or "").lower() in rule_labels)
+            ),
+            key=lambda d: (float(d.get("relevance_score") or 0), d.get("engagement_score") or 0),
+            reverse=True,
+        )
+        if candidates:
+            top = candidates[0]
+            trigger_kind = (top.get("intent_label") or "lead").lower()
+            if not await _is_alert_in_cooldown(rule, trigger_kind):
+                try:
+                    await dispatch_alert_webhook(
+                        rule,
+                        {
+                            "trigger_kind": trigger_kind,
+                            "intent_label": trigger_kind,
+                            "title": str(top.get("title") or ""),
+                            "summary": str(top.get("intent_summary") or top.get("title") or ""),
+                            "url": str(top.get("url") or ""),
+                            "platform": str(top.get("platform") or ""),
+                            "relevance_score": float(top.get("relevance_score") or 0),
+                        },
+                    )
+                except Exception:
+                    logger.exception("Alert webhook dispatch failed for rule %s", rule.get("id"))
+
+    return insights
+
+
 async def _detect_seo_regress(project_id: int) -> list[Insight]:
     """Detect SEO performance score regression > 0.1."""
     latest = await storage.get_latest_scans(project_id)
@@ -440,6 +642,7 @@ _DETECTORS = [
     _detect_geo_sov_decline,
     _detect_geo_platform_blackout,
     _detect_community_buzz,
+    _detect_buying_leads_and_spikes,
     _detect_seo_regress,
     _detect_competitor_gaps,
     _detect_citability_regression,

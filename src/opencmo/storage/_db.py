@@ -169,6 +169,13 @@ CREATE TABLE IF NOT EXISTS tracked_discussions (
     title TEXT NOT NULL,
     url TEXT NOT NULL,
     convergence_cluster_id TEXT,
+    intent_label TEXT NOT NULL DEFAULT '',
+    sentiment TEXT NOT NULL DEFAULT '',
+    relevance_score REAL NOT NULL DEFAULT 0,
+    is_breakout INTEGER NOT NULL DEFAULT 0,
+    canonical_story_key TEXT NOT NULL DEFAULT '',
+    simhash TEXT NOT NULL DEFAULT '',
+    intent_summary TEXT NOT NULL DEFAULT '',
     first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
     last_checked_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(project_id, platform, detail_id)
@@ -537,6 +544,7 @@ CREATE TABLE IF NOT EXISTS brand_kits (
     forbidden_words TEXT NOT NULL DEFAULT '[]',
     best_examples TEXT NOT NULL DEFAULT '',
     custom_instructions TEXT NOT NULL DEFAULT '',
+    voice_profile_json TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -714,6 +722,64 @@ CREATE TABLE IF NOT EXISTS ai_models (
 
 CREATE INDEX IF NOT EXISTS idx_ai_models_role_priority
 ON ai_models(role, enabled, failover_priority);
+
+CREATE TABLE IF NOT EXISTS social_alert_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    channel_type TEXT NOT NULL DEFAULT 'webhook',
+    webhook_url TEXT NOT NULL,
+    secret TEXT NOT NULL DEFAULT '',
+    labels_json TEXT NOT NULL DEFAULT '[]',
+    min_relevance INTEGER NOT NULL DEFAULT 60,
+    spike_multiplier REAL NOT NULL DEFAULT 2.0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_triggered_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_social_alert_rules_project
+ON social_alert_rules(project_id, enabled);
+
+CREATE TABLE IF NOT EXISTS social_alert_deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id INTEGER NOT NULL REFERENCES social_alert_rules(id) ON DELETE CASCADE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    trigger_kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'pending',
+    error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_social_alert_deliveries_rule
+ON social_alert_deliveries(rule_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS content_calendar_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    run_id INTEGER,
+    day_index INTEGER NOT NULL DEFAULT 0,
+    scheduled_at TEXT NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'twitter',
+    post_format TEXT NOT NULL DEFAULT 'single',
+    tier TEXT NOT NULL DEFAULT 'B',
+    hook_id TEXT NOT NULL DEFAULT '',
+    post_type TEXT NOT NULL DEFAULT '',
+    content_json TEXT NOT NULL DEFAULT '{}',
+    reply_link TEXT NOT NULL DEFAULT '',
+    lever TEXT NOT NULL DEFAULT '',
+    end_cta TEXT NOT NULL DEFAULT '',
+    visual_spec TEXT NOT NULL DEFAULT '',
+    xcheck_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'draft',
+    approval_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_content_calendar_project
+ON content_calendar_items(project_id, scheduled_at);
 """
 
 # ---------------------------------------------------------------------------
@@ -981,6 +1047,65 @@ _MIGRATIONS: list[tuple[int, str, list[str]]] = [
         )""",
         "CREATE INDEX IF NOT EXISTS idx_account_settings_account ON account_settings(account_id)",
     ]),
+    (25, "social intelligence classification, alerts, voice profile, and content calendar", [
+        "ALTER TABLE tracked_discussions ADD COLUMN intent_label TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE tracked_discussions ADD COLUMN sentiment TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE tracked_discussions ADD COLUMN relevance_score REAL NOT NULL DEFAULT 0",
+        "ALTER TABLE tracked_discussions ADD COLUMN is_breakout INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE tracked_discussions ADD COLUMN canonical_story_key TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE tracked_discussions ADD COLUMN simhash TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE tracked_discussions ADD COLUMN intent_summary TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE brand_kits ADD COLUMN voice_profile_json TEXT NOT NULL DEFAULT '{}'",
+        """CREATE TABLE IF NOT EXISTS social_alert_rules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            channel_type TEXT NOT NULL DEFAULT 'webhook',
+            webhook_url TEXT NOT NULL,
+            secret TEXT NOT NULL DEFAULT '',
+            labels_json TEXT NOT NULL DEFAULT '[]',
+            min_relevance INTEGER NOT NULL DEFAULT 60,
+            spike_multiplier REAL NOT NULL DEFAULT 2.0,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            last_triggered_at TEXT
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_social_alert_rules_project ON social_alert_rules(project_id, enabled)",
+        """CREATE TABLE IF NOT EXISTS social_alert_deliveries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rule_id INTEGER NOT NULL REFERENCES social_alert_rules(id) ON DELETE CASCADE,
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            trigger_kind TEXT NOT NULL,
+            payload_json TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL DEFAULT 'pending',
+            error TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_social_alert_deliveries_rule ON social_alert_deliveries(rule_id, created_at DESC)",
+        """CREATE TABLE IF NOT EXISTS content_calendar_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            run_id INTEGER,
+            day_index INTEGER NOT NULL DEFAULT 0,
+            scheduled_at TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'twitter',
+            post_format TEXT NOT NULL DEFAULT 'single',
+            tier TEXT NOT NULL DEFAULT 'B',
+            hook_id TEXT NOT NULL DEFAULT '',
+            post_type TEXT NOT NULL DEFAULT '',
+            content_json TEXT NOT NULL DEFAULT '{}',
+            reply_link TEXT NOT NULL DEFAULT '',
+            lever TEXT NOT NULL DEFAULT '',
+            end_cta TEXT NOT NULL DEFAULT '',
+            visual_spec TEXT NOT NULL DEFAULT '',
+            xcheck_json TEXT NOT NULL DEFAULT '{}',
+            status TEXT NOT NULL DEFAULT 'draft',
+            approval_id INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_content_calendar_project ON content_calendar_items(project_id, scheduled_at)",
+    ]),
 ]
 
 _LATEST_VERSION = _MIGRATIONS[-1][0]
@@ -1080,6 +1205,18 @@ async def _reconcile_required_columns(db: aiosqlite.Connection) -> None:
         },
         "competitors": {"aliases": "ALTER TABLE competitors ADD COLUMN aliases TEXT NOT NULL DEFAULT '[]'"},
         "users": {"email_verified_at": "ALTER TABLE users ADD COLUMN email_verified_at TEXT"},
+        "tracked_discussions": {
+            "intent_label": "ALTER TABLE tracked_discussions ADD COLUMN intent_label TEXT NOT NULL DEFAULT ''",
+            "sentiment": "ALTER TABLE tracked_discussions ADD COLUMN sentiment TEXT NOT NULL DEFAULT ''",
+            "relevance_score": "ALTER TABLE tracked_discussions ADD COLUMN relevance_score REAL NOT NULL DEFAULT 0",
+            "is_breakout": "ALTER TABLE tracked_discussions ADD COLUMN is_breakout INTEGER NOT NULL DEFAULT 0",
+            "canonical_story_key": "ALTER TABLE tracked_discussions ADD COLUMN canonical_story_key TEXT NOT NULL DEFAULT ''",
+            "simhash": "ALTER TABLE tracked_discussions ADD COLUMN simhash TEXT NOT NULL DEFAULT ''",
+            "intent_summary": "ALTER TABLE tracked_discussions ADD COLUMN intent_summary TEXT NOT NULL DEFAULT ''",
+        },
+        "brand_kits": {
+            "voice_profile_json": "ALTER TABLE brand_kits ADD COLUMN voice_profile_json TEXT NOT NULL DEFAULT '{}'",
+        },
     }
 
     for table_name, columns in required_columns.items():

@@ -23,6 +23,10 @@ from opencmo.tools.community_providers import (
 )
 from opencmo.tools.community_query_planner import build_query_plan
 from opencmo.tools.community_scoring import rescore_hits
+from opencmo.tools.social_intelligence import (
+    SourceContentQualityPolicy,
+    classify_discussions_batch,
+)
 
 # ---------------------------------------------------------------------------
 # Stub query templates (brand / category / current_year placeholders)
@@ -300,6 +304,35 @@ def _trim_scan_result(sr: ScanResult) -> ScanResult:
     return sr
 
 
+def _trim_scan_result_envelope(sr_dict: dict) -> dict:
+    """Ensure enriched ScanResult fields strictly respect output_budget_chars."""
+    budget = _get_output_budget()
+    serialized = json.dumps(sr_dict, ensure_ascii=False)
+    if len(serialized) <= budget:
+        return sr_dict
+
+    hits = sr_dict.get("hits") or []
+    for h in hits:
+        if h.get("intent_summary"):
+            h["intent_summary"] = _truncate(str(h["intent_summary"]), 100)
+        if h.get("preview"):
+            h["preview"] = _truncate(str(h["preview"]), 80)
+
+    serialized = json.dumps(sr_dict, ensure_ascii=False)
+    if len(serialized) <= budget:
+        return sr_dict
+
+    hits.sort(
+        key=lambda h: ((h.get("engagement_score") or 0), (h.get("raw_score") or 0)),
+        reverse=True,
+    )
+    while len(serialized) > budget and len(hits) > _MIN_TRIMMED_HITS:
+        hits.pop()
+        serialized = json.dumps(sr_dict, ensure_ascii=False)
+
+    return sr_dict
+
+
 # ---------------------------------------------------------------------------
 # scan_community
 # ---------------------------------------------------------------------------
@@ -405,6 +438,9 @@ async def _scan_community_impl(
             deduped_hits[key] = hit
     result.hits = list(deduped_hits.values())
 
+    # Filter out spam / engagement-bait / url-only / prompt-injection hits before scoring
+    result.hits, _ = SourceContentQualityPolicy().filter_hits(result.hits)
+
     # Rescore with multi-signal composite scoring
     query = f"{brand_name} {category}"
     from opencmo.scrape_config import get_scrape_profile
@@ -415,9 +451,35 @@ async def _scan_community_impl(
 
     _sort_hits(result.hits)
 
-    # Trim to fit output budget
+    # Enrich surviving hits BEFORE trimming so budget calculations include enrichment
+    cls_by_key: dict[tuple[str, str], dict] = {}
+    if result.hits:
+        try:
+            classifications = await classify_discussions_batch(
+                result.hits,
+                brand_name,
+                category,
+                competitors=competitor_names,
+            )
+            for hit, cls_info in zip(result.hits, classifications):
+                cls_by_key[(hit.platform, hit.detail_id)] = cls_info
+        except Exception:
+            pass
+
+    # Trim to fit output budget, then enforce budget after classification enrichment
     result = _trim_scan_result(result)
     envelope = asdict(result)
+
+    for hit_dict in envelope["hits"]:
+        cls_info = cls_by_key.get((hit_dict["platform"], hit_dict["detail_id"]))
+        if cls_info:
+            hit_dict["intent_label"] = cls_info["intent_label"]
+            hit_dict["sentiment"] = cls_info["sentiment"]
+            hit_dict["relevance_score"] = cls_info["relevance_score"]
+            hit_dict["intent_summary"] = cls_info["summary"]
+
+    envelope = _trim_scan_result_envelope(envelope)
+    final_hits = envelope["hits"]
     envelope["query_plan"] = {
         "provider_queries": {
             provider: [asdict(spec) for spec in specs]
@@ -426,9 +488,9 @@ async def _scan_community_impl(
         "platform_targeting": plan.platform_targeting,
     }
     envelope["coverage_summary"] = {
-        "direct_mentions": sum(1 for hit in result.hits if hit.intent_type == "direct_mention"),
-        "opportunity_threads": sum(1 for hit in result.hits if hit.intent_type == "opportunity"),
-        "external_fallback_hits": sum(1 for hit in result.hits if hit.source_kind == "external_search"),
+        "direct_mentions": sum(1 for hit in final_hits if hit.get("intent_type") == "direct_mention"),
+        "opportunity_threads": sum(1 for hit in final_hits if hit.get("intent_type") == "opportunity"),
+        "external_fallback_hits": sum(1 for hit in final_hits if hit.get("source_kind") == "external_search"),
     }
 
     return json.dumps(envelope, ensure_ascii=False)

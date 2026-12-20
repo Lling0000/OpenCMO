@@ -10,6 +10,8 @@ _APPROVAL_CHANNELS = {
     "reddit_post": "reddit",
     "reddit_reply": "reddit",
     "twitter_post": "twitter",
+    "twitter_thread": "twitter",
+    "twitter_quote": "twitter",
     "blog_post": "blog",
     "reddit_comment": "reddit",
 }
@@ -63,6 +65,23 @@ async def _preview_approval_payload(approval_type: str, payload: dict) -> tuple[
     elif approval_type == "twitter_post":
         _require_payload_fields(payload, "text")
         result = await publishers.publish_tweet_impl(payload["text"], dry_run=True)
+    elif approval_type == "twitter_thread":
+        raw_tweets = payload.get("tweets")
+        if not isinstance(raw_tweets, list) or not [t for t in raw_tweets if str(t).strip()]:
+            raise ValueError("Missing required payload fields: tweets")
+        result = await publishers.publish_thread_impl(
+            [str(t) for t in raw_tweets if str(t).strip()],
+            str(payload.get("reply_link") or ""),
+            dry_run=True,
+        )
+    elif approval_type == "twitter_quote":
+        target = str(payload.get("quote_tweet_id") or payload.get("tweet_id_or_url") or "").strip()
+        if not target:
+            raise ValueError("Missing required payload fields: quote_tweet_id")
+        _require_payload_fields(payload, "text")
+        result = await publishers.publish_quote_tweet_impl(
+            target, payload["text"], dry_run=True,
+        )
     elif approval_type in ("blog_post", "reddit_comment"):
         _require_payload_fields(payload, "body")
         result = {
@@ -95,6 +114,18 @@ async def _execute_approval_payload(approval_type: str, payload: dict) -> dict:
         )
     if approval_type == "twitter_post":
         return await publishers.publish_tweet_impl(payload["text"], dry_run=False)
+    if approval_type == "twitter_thread":
+        tweets = [str(t) for t in (payload.get("tweets") or []) if str(t).strip()]
+        return await publishers.publish_thread_impl(
+            tweets,
+            str(payload.get("reply_link") or ""),
+            dry_run=False,
+        )
+    if approval_type == "twitter_quote":
+        target = str(payload.get("quote_tweet_id") or payload.get("tweet_id_or_url") or "").strip()
+        return await publishers.publish_quote_tweet_impl(
+            target, payload["text"], dry_run=False,
+        )
     if approval_type in ("blog_post", "reddit_comment"):
         # Internal draft — store as campaign artifact, no external publish needed
         return await publishers.save_blog_draft_impl(payload)
@@ -116,7 +147,10 @@ async def create_approval(
     channel, preview = await _preview_approval_payload(approval_type, payload)
     body = content.strip()
     if not body:
-        body = payload.get("body") or payload.get("text") or title
+        if approval_type == "twitter_thread" and isinstance(payload.get("tweets"), list):
+            body = "\n\n".join(str(t) for t in payload["tweets"] if str(t).strip())
+        else:
+            body = payload.get("body") or payload.get("text") or title
     return await storage.create_approval(
         project_id,
         channel,

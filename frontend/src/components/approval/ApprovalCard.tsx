@@ -1,8 +1,34 @@
+import { useEffect, useState } from "react";
 import { Bot, Check, Clock3, ExternalLink, MessageSquare, Send, X } from "lucide-react";
 import { utcDate } from "../../utils/time";
 import type { ApprovalRecord } from "../../types";
 import { EmptyState } from "../common/EmptyState";
 import { useI18n } from "../../i18n";
+
+interface ThreadPreviewItem {
+  index: number;
+  text: string;
+  length?: number;
+}
+
+function getThreadPreviewItems(approval: ApprovalRecord): ThreadPreviewItem[] {
+  const raw = approval.preview?.tweets;
+  if (!Array.isArray(raw)) return [];
+  const items: ThreadPreviewItem[] = [];
+  raw.forEach((item, idx) => {
+    if (typeof item === "string") {
+      items.push({ index: idx + 1, text: item });
+    } else if (
+      item &&
+      typeof item === "object" &&
+      typeof (item as { text?: unknown }).text === "string"
+    ) {
+      const obj = item as { index?: number; text: string; length?: number };
+      items.push({ index: obj.index ?? idx + 1, text: obj.text, length: obj.length });
+    }
+  });
+  return items;
+}
 
 function getPrimaryCopy(approval: ApprovalRecord): string {
   const preview = approval.preview;
@@ -16,9 +42,17 @@ function getPrimaryCopy(approval: ApprovalRecord): string {
   return approval.content;
 }
 
-function getMetaLabel(approval: ApprovalRecord, t: (key: any) => string): string {
+function getMetaLabel(approval: ApprovalRecord, t: (key: any, params?: any) => string): string {
   const preview = approval.preview;
 
+  if (approval.approval_type === "twitter_thread") {
+    const count = Array.isArray(preview.tweets)
+      ? preview.tweets.length
+      : Number(preview.tweet_count ?? 0);
+    if (count > 0) {
+      return t("xGrowth.approvals.tweetCount", { count });
+    }
+  }
   if (typeof preview.subreddit === "string") {
     return `r/${preview.subreddit}`;
   }
@@ -62,9 +96,14 @@ export function ApprovalCard({
   pendingCount: number;
   busy: boolean;
   onApprove: () => void;
-  onReject: () => void;
+  onReject: (decisionNote?: string) => void;
 }) {
   const { t } = useI18n();
+  const [rejectNote, setRejectNote] = useState("");
+
+  useEffect(() => {
+    setRejectNote("");
+  }, [approval?.id]);
 
   if (!approval) {
     return (
@@ -78,6 +117,18 @@ export function ApprovalCard({
   const whyThis = getPreviewString(approval.preview, "why_this");
   const whyNow = getPreviewString(approval.preview, "why_now");
   const whyHere = getPreviewString(approval.preview, "why_here");
+  const threadItems = getThreadPreviewItems(approval);
+  const replyLink = getPreviewString(approval.preview, "reply_link");
+  const quoteTweetId = getPreviewString(approval.preview, "quote_tweet_id");
+
+  const typeBadge =
+    approval.approval_type === "twitter_thread"
+      ? t("xGrowth.approvals.typeThread")
+      : approval.approval_type === "twitter_quote"
+        ? t("xGrowth.approvals.typeQuote")
+        : approval.approval_type === "twitter_post"
+          ? t("xGrowth.approvals.typePost")
+          : null;
 
   return (
     <div className="relative mx-auto flex w-full max-w-2xl flex-col items-center justify-center">
@@ -100,7 +151,12 @@ export function ApprovalCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {typeBadge && (
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
+                {typeBadge}
+              </span>
+            )}
             {approval.source_insight_id && (
               <div className="flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">
                 <Bot className="h-3.5 w-3.5" />
@@ -125,9 +181,44 @@ export function ApprovalCard({
               </span>
             </div>
 
-            <p className="whitespace-pre-wrap text-lg leading-8 text-slate-800">
-              {getPrimaryCopy(approval)}
-            </p>
+            {threadItems.length > 0 ? (
+              <div className="space-y-3">
+                {threadItems.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3"
+                  >
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                      <span>#{item.index ?? idx + 1}</span>
+                      {typeof item.length === "number" && (
+                        <span className="font-mono">{item.length}/280</span>
+                      )}
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm leading-6 text-slate-800">
+                      {item.text}
+                    </p>
+                  </div>
+                ))}
+                {replyLink && (
+                  <div className="rounded-xl border border-sky-100 bg-sky-50/60 p-3 text-xs text-sky-800">
+                    <span className="font-semibold">{t("xGrowth.approvals.replyLink")}: </span>
+                    <span className="break-all">{replyLink}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="whitespace-pre-wrap text-lg leading-8 text-slate-800">
+                  {getPrimaryCopy(approval)}
+                </p>
+                {quoteTweetId && (
+                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800">
+                    <span className="font-semibold">{t("xGrowth.approvals.quoteTarget")}: </span>
+                    <span className="font-mono">{quoteTweetId}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           <aside className="space-y-4 rounded-[1.5rem] border border-slate-200/70 bg-slate-950/[0.03] p-6">
@@ -203,9 +294,24 @@ export function ApprovalCard({
           </aside>
         </div>
 
-        <div className="mt-8 flex items-center justify-center gap-4">
+        {/* Optional Rejection Reason for Channel Memory */}
+        <div className="mt-6">
+          <label className="mb-1.5 block text-xs font-medium text-slate-600">
+            {t("xGrowth.approvals.rejectNoteLabel")}
+          </label>
+          <input
+            type="text"
+            value={rejectNote}
+            onChange={(e) => setRejectNote(e.target.value)}
+            placeholder={t("xGrowth.approvals.rejectNotePlaceholder")}
+            disabled={busy}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:opacity-60"
+          />
+        </div>
+
+        <div className="mt-6 flex items-center justify-center gap-4">
           <button
-            onClick={onReject}
+            onClick={() => onReject(rejectNote.trim())}
             disabled={busy}
             className="group inline-flex h-14 items-center justify-center gap-2 rounded-full border border-rose-200 bg-white px-6 text-sm font-semibold text-rose-600 shadow-sm transition hover:-translate-y-0.5 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
           >

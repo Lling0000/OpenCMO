@@ -475,8 +475,22 @@ async def api_v1_community_discussions(project_id: int):
         key = (discussion["platform"], discussion["detail_id"])
         tracked_keys.add(key)
         latest = latest_hits.get(key, {})
+        latest_metrics = latest.get("metrics") if isinstance(latest.get("metrics"), dict) else {}
         enriched.append({
             **discussion,
+            "intent_label": discussion.get("intent_label") or latest.get("intent_label") or "",
+            "sentiment": discussion.get("sentiment") or latest.get("sentiment") or "",
+            "relevance_score": float(
+                discussion.get("relevance_score")
+                if discussion.get("relevance_score")
+                else (latest.get("relevance_score") or 0.0)
+            ),
+            "is_breakout": bool(
+                discussion.get("is_breakout")
+                or latest.get("is_breakout")
+                or latest_metrics.get("breakout")
+            ),
+            "intent_summary": discussion.get("intent_summary") or latest.get("intent_summary") or "",
             "intent_type": latest.get("intent_type"),
             "match_reason": latest.get("match_reason"),
             "matched_query": latest.get("matched_query"),
@@ -487,6 +501,7 @@ async def api_v1_community_discussions(project_id: int):
     for index, ((platform, detail_id), latest) in enumerate(latest_hits.items(), start=1):
         if latest.get("source_kind") != "external_search" or (platform, detail_id) in tracked_keys:
             continue
+        latest_metrics = latest.get("metrics") if isinstance(latest.get("metrics"), dict) else {}
         enriched.append({
             "id": -index,
             "platform": platform,
@@ -498,6 +513,11 @@ async def api_v1_community_discussions(project_id: int):
             "raw_score": latest.get("raw_score"),
             "comments_count": latest.get("comments_count"),
             "engagement_score": latest.get("engagement_score"),
+            "intent_label": latest.get("intent_label") or "",
+            "sentiment": latest.get("sentiment") or "",
+            "relevance_score": float(latest.get("relevance_score") or 0.0),
+            "is_breakout": bool(latest.get("is_breakout") or latest_metrics.get("breakout")),
+            "intent_summary": latest.get("intent_summary") or "",
             "intent_type": latest.get("intent_type"),
             "match_reason": latest.get("match_reason"),
             "matched_query": latest.get("matched_query"),

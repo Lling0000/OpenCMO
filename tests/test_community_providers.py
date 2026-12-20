@@ -46,7 +46,18 @@ from opencmo.tools.community_scoring import (
 
 @pytest.fixture(autouse=True)
 def _use_light_profile(monkeypatch):
+    from opencmo import llm
+
     monkeypatch.setenv("OPENCMO_SCRAPE_DEPTH", "light")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    orig_get_key_async = llm.get_key_async
+
+    async def _offline_get_key_async(name: str, default=None):
+        if name == "OPENAI_API_KEY":
+            return None
+        return await orig_get_key_async(name, default)
+
+    monkeypatch.setattr(llm, "get_key_async", _offline_get_key_async)
 
 
 # ---------------------------------------------------------------------------
@@ -104,11 +115,46 @@ def test_twitter_disabled_without_keys(monkeypatch):
 
 
 def test_youtube_disabled_without_keys(monkeypatch):
-    """YouTube should be disabled without YOUTUBE_API_KEY or TAVILY_API_KEY."""
+    """YouTube should be disabled without YOUTUBE_API_KEY, yt-dlp, or TAVILY_API_KEY."""
     monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.setattr(YouTubeProvider, "_has_ytdlp", staticmethod(lambda: False))
     provider = YouTubeProvider()
     assert not provider.is_enabled
+
+
+def test_youtube_ytdlp_fallback(monkeypatch):
+    """YouTube should enable and return hits via yt-dlp when no API key is set."""
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.setattr(YouTubeProvider, "_has_ytdlp", staticmethod(lambda: True))
+
+    async def _mock_ytdlp_search(query: str, max_results: int = 10, timeout: float = 20.0):
+        return [
+            {
+                "id": "dQw4w9WgXcQ",
+                "title": f"{query} deep dive",
+                "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "channel": "DevChannel",
+                "channel_id": "UC123",
+                "view_count": 12000,
+                "like_count": 450,
+                "comment_count": 32,
+                "upload_date": "20261215",
+                "duration": 620,
+                "description": "Hands-on walkthrough.",
+            }
+        ]
+
+    with patch("opencmo.tools.youtube_transcript.search_youtube_ytdlp", side_effect=_mock_ytdlp_search):
+        provider = YouTubeProvider()
+        assert provider.is_enabled
+        result = asyncio.run(provider.search("OpenCMO", "devtools"))
+        assert len(result.hits) >= 1
+        h = result.hits[0]
+        assert h.platform == "youtube"
+        assert h.detail_id == "dQw4w9WgXcQ"
+        assert h.metrics["view_count"] == 12000
 
 
 def test_blog_provider_no_auth_but_stub():
@@ -577,8 +623,19 @@ async def _mock_http_missing_fields(url, params=None, headers=None):
     return HttpResult(data=[], error=None, status_code=200)
 
 
+async def _mock_http_text_429(url, params=None, headers=None):
+    return HttpResult(data=None, error="rate_limited", status_code=429)
+
+
+async def _mock_http_text_timeout(url, params=None, headers=None):
+    return HttpResult(data=None, error="timeout", status_code=None)
+
+
 def test_provider_timeout():
-    with patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_http_timeout):
+    with (
+        patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_http_timeout),
+        patch("opencmo.tools.community_providers._http_get_text", side_effect=_mock_http_text_timeout),
+    ):
         provider = RedditProvider()
         result = asyncio.run(provider.search("brand", "cat"))
         assert len(result.hits) == 0
@@ -586,7 +643,10 @@ def test_provider_timeout():
 
 
 def test_provider_429():
-    with patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_http_429):
+    with (
+        patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_http_429),
+        patch("opencmo.tools.community_providers._http_get_text", side_effect=_mock_http_text_429),
+    ):
         provider = RedditProvider()
         result = asyncio.run(provider.search("brand", "cat"))
         assert len(result.hits) == 0
@@ -685,13 +745,17 @@ async def _mock_http_partial(url, params=None, headers=None):
     return HttpResult(data=None, error="timeout", status_code=None)
 
 
-def test_scan_partial_failure():
+def test_scan_partial_failure(monkeypatch):
     """Reddit fails + HN succeeds → envelope has HN hits + Reddit error."""
     import json
 
     from opencmo.tools.community import _scan_community_impl
 
-    with patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_http_partial):
+    monkeypatch.setattr(YouTubeProvider, "_has_ytdlp", staticmethod(lambda: False))
+    with (
+        patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_http_partial),
+        patch("opencmo.tools.community_providers._http_get_text", side_effect=_mock_http_text_429),
+    ):
         raw = asyncio.run(_scan_community_impl("TestBrand", "testing"))
         envelope = json.loads(raw)
 
@@ -1323,3 +1387,273 @@ def test_trim_scan_result_caps_provider_errors_before_hits(monkeypatch):
     assert len(result.provider_errors) <= community._MAX_PROVIDER_ERRORS
     assert all(len(error.errors) <= community._MAX_ERRORS_PER_PROVIDER for error in result.provider_errors)
     assert len(result.hits) >= community._MIN_TRIMMED_HITS
+
+
+# ---------------------------------------------------------------------------
+# M1 Provider & Transcript Upgrades
+# ---------------------------------------------------------------------------
+
+
+def test_reddit_rss_fallback_on_403_and_429():
+    atom_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>t3_rss1</id>
+        <title>OpenCMO discussion on Reddit RSS</title>
+        <link href="https://www.reddit.com/r/SaaS/comments/rss1/opencmo_discussion/"/>
+        <category term="SaaS"/>
+        <author><name>/u/founder_bob</name></author>
+        <updated>2026-12-18T10:00:00+00:00</updated>
+        <content type="html">&lt;p&gt;Great tool for monitoring.&lt;/p&gt;</content>
+      </entry>
+    </feed>"""
+
+    async def _mock_403(url, params=None, headers=None):
+        return HttpResult(data=None, error="http_403", status_code=403)
+
+    async def _mock_rss(url, params=None, headers=None):
+        assert "search.rss" in url or ".rss" in url
+        assert "by /u/" in (headers or {}).get("User-Agent", "")
+        return HttpResult(data=atom_xml, error=None, status_code=200)
+
+    with (
+        patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_403),
+        patch("opencmo.tools.community_providers._http_get_text", side_effect=_mock_rss),
+    ):
+        provider = RedditProvider()
+        result = asyncio.run(provider.search("OpenCMO", "saas"))
+        assert len(result.hits) == 1
+        assert result.hits[0].detail_id == "rss1"
+        assert result.hits[0].extra_param_1 == "SaaS"
+        assert result.hits[0].author == "founder_bob"
+        assert result.errors == []
+
+
+def test_reddit_rss_preserves_u_and_r_prefixes():
+    atom_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>t3_rss_u</id>
+        <title>Ubuntu and Rust post</title>
+        <link href="https://www.reddit.com/r/rust/comments/rss_u/ubuntu_and_rust/"/>
+        <category term="rust"/>
+        <author><name>/u/ubuntu_dev</name></author>
+        <updated>2026-12-18T10:00:00+00:00</updated>
+        <content type="html">&lt;p&gt;Using reactnative and rust.&lt;/p&gt;</content>
+      </entry>
+    </feed>"""
+
+    hits = RedditProvider.parse_rss_response(atom_xml, "brand_search")
+    assert len(hits) == 1
+    assert hits[0].author == "ubuntu_dev"
+
+    seen_urls: list[str] = []
+
+    async def _mock_multireddit(url, params=None, headers=None):
+        seen_urls.append(url)
+        return HttpResult(data=atom_xml, error=None, status_code=200)
+
+    with patch("opencmo.tools.community_providers._http_get_text", side_effect=_mock_multireddit):
+        provider = RedditProvider()
+        res_hits, errs = asyncio.run(
+            provider._rss_multireddit_search(["reactnative", "/r/rust"], "rust", "sub_rss")
+        )
+    assert errs == []
+    assert len(res_hits) == 1
+    assert seen_urls == ["https://www.reddit.com/r/reactnative+rust/new/.rss"]
+
+
+def test_hn_comment_search_and_restrict_attributes():
+    seen_params = []
+
+    async def _mock_hn(url, params=None, headers=None):
+        seen_params.append(params or {})
+        tags = (params or {}).get("tags", "")
+        if tags == "comment":
+            return HttpResult(
+                data={
+                    "hits": [
+                        {
+                            "objectID": "8888",
+                            "story_id": "7777",
+                            "story_title": "Ask HN: Best monitoring tools?",
+                            "comment_text": "<p>We switched to OpenCMO last week.</p>",
+                            "author": "hn_commenter",
+                            "points": 12,
+                            "created_at": "2026-12-19T00:00:00Z",
+                        }
+                    ]
+                },
+                error=None,
+                status_code=200,
+            )
+        return HttpResult(
+            data={
+                "hits": [
+                    {
+                        "objectID": "7777",
+                        "title": "Ask HN: Best monitoring tools?",
+                        "points": 30,
+                        "num_comments": 10,
+                        "author": "hn_op",
+                        "created_at": "2026-12-19T00:00:00Z",
+                    }
+                ]
+            },
+            error=None,
+            status_code=200,
+        )
+
+    with patch("opencmo.tools.community_providers._http_get_json", side_effect=_mock_hn):
+        provider = HackerNewsProvider()
+        result = asyncio.run(provider.search("OpenCMO", "devtools"))
+
+    story_calls = [p for p in seen_params if p.get("tags") == "story"]
+    comment_calls = [p for p in seen_params if p.get("tags") == "comment"]
+    assert story_calls and all(p.get("restrictSearchableAttributes") == "title,url,story_text" for p in story_calls)
+    assert comment_calls and all(p.get("restrictSearchableAttributes") == "comment_text" for p in comment_calls)
+    assert any(h.source_kind == "comment" and h.extra_param_1 == "8888" for h in result.hits)
+    assert any(h.source_kind == "post" and h.detail_id == "7777" for h in result.hits)
+
+
+def test_producthunt_property_status_and_graphql(monkeypatch):
+    from opencmo.tools.community_providers import ProductHuntProvider
+
+    monkeypatch.delenv("PRODUCTHUNT_TOKEN", raising=False)
+    ph = ProductHuntProvider()
+    assert ph.status == "stub"
+    assert not ph.is_enabled
+
+    monkeypatch.setenv("PRODUCTHUNT_TOKEN", "ph-token-123")
+    assert ph.status == "enabled"
+    assert ph.is_enabled
+
+    mock_graphql_resp = {
+        "data": {
+            "posts": {
+                "edges": [
+                    {
+                        "node": {
+                            "id": "ph-42",
+                            "name": "OpenCMO",
+                            "tagline": "AI CMO for indie founders",
+                            "description": "Monitor SEO, GEO, and social communities.",
+                            "url": "https://www.producthunt.com/posts/opencmo",
+                            "votesCount": 180,
+                            "commentsCount": 24,
+                            "createdAt": "2026-12-18T00:00:00Z",
+                            "slug": "opencmo",
+                            "user": {"username": "maker1"},
+                        }
+                    }
+                ]
+            }
+        }
+    }
+
+    with patch.object(ProductHuntProvider, "_graphql_search", new=AsyncMock(return_value=(mock_graphql_resp, None))):
+        res = asyncio.run(ph.search("OpenCMO", "marketing"))
+        assert len(res.hits) == 1
+        assert res.hits[0].platform == "producthunt"
+        assert res.hits[0].metrics["votes_count"] == 180
+
+
+def test_twitter_x_api_cjk_and_fetch_detail(monkeypatch):
+    from opencmo.tools.x_api_client import XSearchResponse, XTweet
+
+    monkeypatch.setenv("TWITTER_BEARER_TOKEN", "test-bearer")
+    captured_queries = []
+
+    async def _mock_search(query, **kwargs):
+        captured_queries.append(query)
+        return XSearchResponse(
+            tweets=[
+                XTweet(
+                    id="1999999999",
+                    text="AI 营销自动化工具推荐 OpenCMO 长文评测",
+                    author_id="u1",
+                    author_username="indie_dev",
+                    author_verified=True,
+                    created_at="2026-12-19T00:00:00Z",
+                    conversation_id="1999999999",
+                    lang="zh",
+                    like_count=45,
+                    retweet_count=12,
+                    reply_count=8,
+                    quote_count=5,
+                    bookmark_count=19,
+                    impression_count=4200,
+                    url="https://x.com/indie_dev/status/1999999999",
+                )
+            ],
+            result_count=1,
+        )
+
+    async def _mock_detail(tweet_id):
+        return XTweet(
+            id=tweet_id,
+            text="Full long-form note_tweet content for OpenCMO",
+            author_username="indie_dev",
+            url=f"https://x.com/indie_dev/status/{tweet_id}",
+        )
+
+    provider = TwitterProvider()
+    with patch("opencmo.tools.x_api_client.search_recent_tweets", side_effect=_mock_search):
+        res = asyncio.run(provider.search("OpenCMO", "营销工具"))
+        assert len(res.hits) == 1
+        assert res.hits[0].metrics["impression_count"] == 4200
+        assert res.hits[0].metrics["bookmark_count"] == 19
+        assert all("lang:en" not in q for q in captured_queries)
+
+    # Non-numeric / URL detail_id returns None cleanly
+    bad_hit = _make_hit(platform="twitter", detail_id="https://x.com/foo/status/123")
+    assert asyncio.run(provider.fetch_detail(bad_hit)) is None
+
+    # Numeric detail_id returns DiscussionDetail
+    good_hit = _make_hit(platform="twitter", detail_id="1999999999")
+    with patch("opencmo.tools.x_api_client.get_tweet_detail", side_effect=_mock_detail):
+        detail = asyncio.run(provider.fetch_detail(good_hit))
+        assert detail is not None
+        assert "note_tweet" in detail.full_content
+
+    # Missing bearer token returns None cleanly
+    monkeypatch.delenv("TWITTER_BEARER_TOKEN", raising=False)
+    monkeypatch.delenv("X_BEARER_TOKEN", raising=False)
+    assert asyncio.run(provider.fetch_detail(good_hit)) is None
+
+
+def test_youtube_transcript_highlights_and_ssrf_guard():
+    from opencmo.tools.youtube_transcript import (
+        _clean_vtt,
+        extract_transcript_highlights,
+        validate_youtube_caption_url,
+    )
+
+    vtt = """WEBVTT
+Kind: captions
+Language: en
+
+00:00:01.000 --> 00:00:03.000
+Welcome back to the channel, please subscribe!
+
+00:00:04.000 --> 00:00:07.000
+OpenCMO cut our SEO monitoring time by 75% across 12 client domains.
+
+00:00:07.000 --> 00:00:10.000
+OpenCMO cut our SEO monitoring time by 75% across 12 client domains.
+"""
+    cleaned = _clean_vtt(vtt)
+    assert len(cleaned) == 2
+    highlights = extract_transcript_highlights(cleaned, query="OpenCMO SEO")
+    assert len(highlights) == 1
+    assert highlights[0].startswith('said: "')
+    assert "75%" in highlights[0]
+    assert "subscribe" not in highlights[0].lower()
+
+    # SSRF validation blocks non-HTTPS, non-YouTube domains, and private IPs
+    with pytest.raises(ValueError):
+        validate_youtube_caption_url("http://www.youtube.com/api/timedtext?v=abc")
+    with pytest.raises(ValueError):
+        validate_youtube_caption_url("https://evil.example.com/api/timedtext")
+    with pytest.raises(ValueError):
+        validate_youtube_caption_url("https://127.0.0.1/api/timedtext")

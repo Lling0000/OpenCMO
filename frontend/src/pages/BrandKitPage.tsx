@@ -2,14 +2,15 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "react-router";
 import {
   Palette, Users, Shield, Ban, Sparkles, FileText,
-  Check, Loader2, X,
+  Check, Loader2, X, Mic,
 } from "lucide-react";
-import { useBrandKit, useSaveBrandKit } from "../hooks/useBrandKit";
+import { useBrandKit, useCalibrateBrandVoice, useSaveBrandKit } from "../hooks/useBrandKit";
 import { useProjectSummary } from "../hooks/useProject";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { ErrorAlert } from "../components/common/ErrorAlert";
 import { ProjectHeader } from "../components/project/ProjectHeader";
 import { ProjectTabs } from "../components/project/ProjectTabs";
+import { useToast } from "../components/common/Toast";
 import { useI18n } from "../i18n";
 import type { TranslationKey } from "../i18n";
 
@@ -141,10 +142,14 @@ export function BrandKitPage() {
   const { data: summary, isLoading: isLoadingSummary } = useProjectSummary(projectId);
   const { data: kit, isLoading, error } = useBrandKit(projectId);
   const saveMutation = useSaveBrandKit(projectId);
+  const calibrateMutation = useCalibrateBrandVoice(projectId);
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [saved, setSaved] = useState(false);
+  const [sampleTweetsText, setSampleTweetsText] = useState("");
+  const [calibrationNotes, setCalibrationNotes] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { t } = useI18n();
+  const toast = useToast();
 
   useEffect(() => {
     if (kit) {
@@ -156,6 +161,9 @@ export function BrandKitPage() {
         best_examples: kit.best_examples || "",
         custom_instructions: kit.custom_instructions || "",
       });
+      if (kit.voice_profile?.sample_tweets?.length && !sampleTweetsText) {
+        setSampleTweetsText(kit.voice_profile.sample_tweets.join("\n---\n"));
+      }
     }
   }, [kit]);
 
@@ -180,9 +188,39 @@ export function BrandKitPage() {
     debouncedSave(next);
   };
 
+  const handleCalibrateVoice = () => {
+    const raw = sampleTweetsText.trim();
+    if (!raw) return;
+    const chunks = raw.includes("\n---")
+      ? raw.split(/\n-{3,}\n*/).map((s) => s.trim()).filter(Boolean)
+      : raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    if (!chunks.length) return;
+    calibrateMutation.mutate(
+      { sample_tweets: chunks, notes: calibrationNotes.trim() },
+      {
+        onSuccess: () => {
+          toast.success(t("xGrowth.voice.calibratedToast"));
+        },
+        onError: (err) => {
+          toast.error(err instanceof Error ? err.message : String(err));
+        },
+      },
+    );
+  };
+
   if (isLoading || isLoadingSummary) return <LoadingSpinner />;
   if (error) return <ErrorAlert message={error.message} />;
   if (!summary) return <ErrorAlert message={t("common.projectNotFound")} />;
+
+  const voiceProfile = kit?.voice_profile;
+  const calibratedRules = voiceProfile?.calibrated_rules ?? {};
+  const hasVoiceData = Boolean(
+    voiceProfile &&
+      (voiceProfile.handle ||
+        voiceProfile.positions?.length ||
+        voiceProfile.proof_points?.length ||
+        Object.keys(calibratedRules).length > 0),
+  );
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
@@ -257,6 +295,145 @@ export function BrandKitPage() {
               </div>
             );
           })}
+
+          {/* X Voice Calibration Card */}
+          <div className="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-500/10 to-indigo-500/10 p-5 shadow-sm">
+            <div className="mb-2 flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-sm">
+                <Mic size={16} className="text-sky-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-slate-800">
+                {t("xGrowth.voice.title")}
+              </h3>
+            </div>
+            <p className="mb-4 ml-[42px] text-xs text-slate-500">
+              {t("xGrowth.voice.subtitle")}
+            </p>
+
+            <div className="ml-[42px] space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {t("xGrowth.voice.samplesLabel")}
+                </label>
+                <textarea
+                  value={sampleTweetsText}
+                  onChange={(e) => setSampleTweetsText(e.target.value)}
+                  placeholder={t("xGrowth.voice.samplesPlaceholder")}
+                  rows={4}
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {t("xGrowth.voice.notesLabel")}
+                </label>
+                <input
+                  type="text"
+                  value={calibrationNotes}
+                  onChange={(e) => setCalibrationNotes(e.target.value)}
+                  placeholder={t("xGrowth.voice.notesPlaceholder")}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleCalibrateVoice}
+                  disabled={!sampleTweetsText.trim() || calibrateMutation.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {calibrateMutation.isPending ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={14} />
+                  )}
+                  {calibrateMutation.isPending
+                    ? t("xGrowth.voice.calibrating")
+                    : t("xGrowth.voice.calibrateBtn")}
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 bg-white/90 p-4">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {t("xGrowth.voice.profileSummary")}
+                </p>
+                {!hasVoiceData ? (
+                  <p className="text-xs text-slate-400">{t("xGrowth.voice.noProfile")}</p>
+                ) : (
+                  <div className="space-y-2.5 text-xs text-slate-700">
+                    <div className="flex flex-wrap gap-2">
+                      {voiceProfile?.handle ? (
+                        <span className="rounded-full bg-sky-50 px-2.5 py-0.5 font-medium text-sky-700">
+                          {t("xGrowth.voice.handle")}: {voiceProfile.handle}
+                        </span>
+                      ) : null}
+                      {voiceProfile?.hashtag_rule ? (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                          {t("xGrowth.voice.hashtagRule")}: {voiceProfile.hashtag_rule}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {voiceProfile?.positions?.length ? (
+                      <div>
+                        <span className="font-semibold text-slate-800">
+                          {t("xGrowth.voice.positions")}:{" "}
+                        </span>
+                        <span>{voiceProfile.positions.join(" · ")}</span>
+                      </div>
+                    ) : null}
+
+                    {voiceProfile?.proof_points?.length ? (
+                      <div>
+                        <span className="font-semibold text-slate-800">
+                          {t("xGrowth.voice.proofPoints")}:{" "}
+                        </span>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {voiceProfile.proof_points.map((pt, idx) => (
+                            <span
+                              key={idx}
+                              className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+                            >
+                              {pt}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {voiceProfile?.avoid_formats?.length ? (
+                      <div>
+                        <span className="font-semibold text-slate-800">
+                          {t("xGrowth.voice.avoidFormats")}:{" "}
+                        </span>
+                        <span>{voiceProfile.avoid_formats.join(", ")}</span>
+                      </div>
+                    ) : null}
+
+                    {Object.keys(calibratedRules).length > 0 ? (
+                      <div>
+                        <span className="font-semibold text-slate-800">
+                          {t("xGrowth.voice.rules")}:{" "}
+                        </span>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {Object.entries(calibratedRules).map(([k, v]) => (
+                            <span
+                              key={k}
+                              className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                            >
+                              {k}: {typeof v === "object" ? JSON.stringify(v) : String(v)}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

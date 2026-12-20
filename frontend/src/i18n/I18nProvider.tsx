@@ -1,16 +1,32 @@
 import { createContext, useState, useCallback, useEffect, type ReactNode } from "react";
-import { en, type TranslationKey } from "./locales/en";
+import { en, type TranslationKey as BaseTranslationKey } from "./locales/en";
 import { zh } from "./locales/zh";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { es } from "./locales/es";
+import {
+  socialGrowthEN,
+  socialGrowthZH,
+  type SocialGrowthKey,
+} from "./locales/social_growth";
 import {
   getDocumentLanguage,
   normalizeLocale,
   type Locale,
 } from "./locale";
 
-const dictionaries: Record<Locale, Partial<Record<TranslationKey, string>>> = { en, zh, ja, ko, es };
+export type TranslationKey = BaseTranslationKey | SocialGrowthKey;
+
+const mergedEN: Record<TranslationKey, string> = { ...en, ...socialGrowthEN };
+const mergedZH: Partial<Record<TranslationKey, string>> = { ...zh, ...socialGrowthZH };
+
+const dictionaries: Record<Locale, Partial<Record<TranslationKey, string>>> = {
+  en: mergedEN,
+  zh: mergedZH,
+  ja,
+  ko,
+  es,
+};
 
 function getRouteLocale(): Locale | null {
   const firstSegment = window.location.pathname.split("/").filter(Boolean)[0];
@@ -53,7 +69,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback(
     (key: TranslationKey, params?: Record<string, string | number>) => {
-      let text = dictionaries[locale][key] ?? en[key];
+      let text = dictionaries[locale][key] ?? mergedEN[key];
       if (params) {
         for (const [k, v] of Object.entries(params)) {
           text = text.replaceAll(`{{${k}}}`, String(v));

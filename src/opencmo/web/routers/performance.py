@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from opencmo import storage
 from opencmo.tools.performance_tracker import (
     add_manual_tracking,
+    audit_x_performance,
     collect_approval_metrics,
     delete_manual_tracking,
     get_manual_tracking,
@@ -20,24 +21,32 @@ router = APIRouter(prefix="/api/v1")
 
 
 @router.get("/projects/{project_id}/performance")
-async def api_v1_performance(project_id: int):
+async def api_v1_performance(project_id: int, request: Request):
     """Get all published content performance for a project."""
-    project = await storage.get_project(project_id)
+    account_id = await get_request_account_id(request)
+    project = await storage.get_project(project_id, account_id=account_id)
     if not project:
         return JSONResponse({"error": "Not found"}, status_code=404)
 
     approvals = await get_project_performance(project_id)
     manual = await list_manual_tracking(project_id)
+    x_audit = await audit_x_performance(project_id)
 
     # Compute summary stats
     total_likes = 0
     total_comments = 0
     total_retweets = 0
+    total_bookmarks = 0
+    total_quotes = 0
+    total_impressions = 0
     for item in approvals:
         m = item.get("post_metrics") or {}
         total_likes += m.get("score", 0) + m.get("like_count", 0)
         total_comments += m.get("num_comments", 0) + m.get("reply_count", 0)
         total_retweets += m.get("retweet_count", 0)
+        total_bookmarks += m.get("bookmark_count", 0)
+        total_quotes += m.get("quote_count", 0)
+        total_impressions += m.get("impression_count", 0)
 
     return JSONResponse({
         "summary": {
@@ -45,7 +54,11 @@ async def api_v1_performance(project_id: int):
             "total_likes": total_likes,
             "total_comments": total_comments,
             "total_retweets": total_retweets,
+            "total_bookmarks": total_bookmarks,
+            "total_quotes": total_quotes,
+            "total_impressions": total_impressions,
         },
+        "x_audit": x_audit,
         "approvals": approvals,
         "manual": manual,
     })

@@ -318,11 +318,19 @@ async def run_cli():
 
 
 def main():
+    import sys
+
     load_dotenv()
 
     # Disable tracing for non-OpenAI providers (avoids 401 noise)
     from opencmo.config import configure_agent_tracing
     configure_agent_tracing()
+
+    if len(sys.argv) >= 2 and sys.argv[1] == "mcp":
+        from opencmo.mcp_server import run_mcp_stdio
+
+        run_mcp_stdio()
+        return
 
     asyncio.run(run_cli())
 

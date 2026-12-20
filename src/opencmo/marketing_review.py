@@ -65,7 +65,7 @@ _PROFILE_GUIDANCE = {
     "developer_forum": "Make it read like a peer developer posting to a forum or OSS community: direct, practical, technically concrete, and free of promo wrapper text.",
     "maker_feed": "Make it feel like a builder sharing a real update or observation on a feed: casual, specific, lightly personal, and centered on one strong point.",
     "experience_note": "Make it feel like a real hands-on note: scenario first, concrete usage details, believable reactions, and no exaggerated outcome claims.",
-    "timeline_native": "Make the copy feel native to an active X timeline: sharper hooks, less setup, fewer hashtags, one strong angle per post, and no intro before the deliverable.",
+    "timeline_native": "Make the copy feel native to an active X timeline: sharper hooks, less setup, fewer hashtags, one strong angle per post, no intro before the deliverable, preserve the author's calibrated founder voice/casing, and never use em dashes (—).",
     "professional_social": "Increase clarity, proof, and executive relevance while keeping the tone concise, insight-led, and professional without generic thought-leadership filler.",
     "seo_growth": "Tie technical findings to demand capture, rankings, and practical growth outcomes.",
     "trend_strategy": "Separate noise from signal, clarify why the trend matters now, and turn insight into content or channel actions.",
@@ -153,11 +153,18 @@ def should_review_marketing_output(agent_name: str | None, output_text: str) -> 
     return True
 
 
+def _sanitize_timeline_output(text: str, profile: str) -> str:
+    if profile == "timeline_native" and "\u2014" in text:
+        return re.sub(r"[ \t]*\u2014[ \t]*", ", ", text)
+    return text
+
+
 async def review_marketing_output_with_metadata(
     *,
     agent_name: str | None,
     user_message: str,
     output_text: str,
+    brand_overlay: str = "",
 ) -> dict:
     """Run a final marketing-language refinement pass when configured."""
     if not should_review_marketing_output(agent_name, output_text):
@@ -180,10 +187,12 @@ async def review_marketing_output_with_metadata(
     profile = get_marketing_review_profile(agent_name)
     profile_guidance = _PROFILE_GUIDANCE.get(profile, "Improve clarity and persuasion while preserving facts.")
 
+    overlay_block = f"Brand voice overlay (preserve this founder voice and cadence):\n{brand_overlay.strip()}\n\n" if brand_overlay.strip() else ""
     user_prompt = (
         f"Agent: {agent_name}\n\n"
         f"Review profile: {profile}\n"
         f"Profile guidance: {profile_guidance}\n\n"
+        f"{overlay_block}"
         f"User request:\n{user_message}\n\n"
         f"Draft output:\n{output_text}"
     )
@@ -209,14 +218,14 @@ async def review_marketing_output_with_metadata(
         nested_output = _unwrap_nested_revised_output(cleaned)
         if nested_output:
             return {
-                "final_output": nested_output,
+                "final_output": _sanitize_timeline_output(nested_output, profile),
                 "review_applied": True,
                 "profile": profile,
                 "weak_points": [],
             }
         if cleaned:
             return {
-                "final_output": cleaned,
+                "final_output": _sanitize_timeline_output(cleaned, profile),
                 "review_applied": True,
                 "profile": profile,
                 "weak_points": [],
@@ -232,13 +241,13 @@ async def review_marketing_output_with_metadata(
         nested_output = _unwrap_nested_revised_output(parsed)
         if nested_output:
             return {
-                "final_output": nested_output,
+                "final_output": _sanitize_timeline_output(nested_output, profile),
                 "review_applied": True,
                 "profile": profile,
                 "weak_points": [],
             }
         return {
-            "final_output": parsed.strip() or output_text,
+            "final_output": _sanitize_timeline_output(parsed.strip() or output_text, profile),
             "review_applied": True,
             "profile": profile,
             "weak_points": [],
@@ -256,6 +265,7 @@ async def review_marketing_output_with_metadata(
     nested_output = _unwrap_nested_revised_output(final_output)
     if nested_output:
         final_output = nested_output
+    final_output = _sanitize_timeline_output(final_output, profile)
     weak_points = parsed.get("weak_points", [])
     if not isinstance(weak_points, list):
         weak_points = []
@@ -273,10 +283,12 @@ async def review_marketing_output(
     agent_name: str | None,
     user_message: str,
     output_text: str,
+    brand_overlay: str = "",
 ) -> str:
     result = await review_marketing_output_with_metadata(
         agent_name=agent_name,
         user_message=user_message,
         output_text=output_text,
+        brand_overlay=brand_overlay,
     )
     return result["final_output"]

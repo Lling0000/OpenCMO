@@ -62,6 +62,29 @@ INSIGHT_TO_ACTIONS: dict[str, list[dict]] = {
                 "Be conversational and add real value."
             ),
         },
+        {
+            "channel": "twitter",
+            "agent": "twitter_expert",
+            "approval_type": "twitter_post",
+            "prompt": (
+                "Write a sharp, founder-native X/Twitter reactive post for {brand} (category: {category}). "
+                "Context: {summary}. "
+                "Use the 4-beat reactive structure (what happened, missing insight, practical translation, clear POV). "
+                "Keep it <= 280 weighted chars, zero em dashes, zero hashtags unless essential, and no AI slop."
+            ),
+        },
+    ],
+    "x_reactive": [
+        {
+            "channel": "twitter",
+            "agent": "twitter_expert",
+            "approval_type": "twitter_post",
+            "prompt": (
+                "Write a founder-native X/Twitter reactive post for {brand} (category: {category}). "
+                "Context: {summary}. "
+                "Lead with a concrete hook, add a non-obvious takeaway, keep under 280 weighted chars, and never use em dashes."
+            ),
+        },
     ],
     "competitor_gap": [
         {
@@ -119,24 +142,41 @@ async def _build_generation_agent(agent_name: str, project_id: int | None = None
 
     from opencmo.agents.blog import blog_expert
     from opencmo.agents.reddit import reddit_expert
-    from opencmo.storage.brand_kit import build_brand_kit_prompt
+    from opencmo.agents.twitter import twitter_expert
+    from opencmo.storage.brand_kit import build_brand_kit_prompt, build_channel_memory_prompt
 
     templates = {
         "blog_expert": blog_expert,
         "reddit_expert": reddit_expert,
+        "twitter_expert": twitter_expert,
+    }
+    channel_map = {
+        "blog_expert": "blog",
+        "reddit_expert": "reddit",
+        "twitter_expert": "twitter",
     }
     template = templates.get(agent_name)
     if template is None:
         raise ValueError(f"Unsupported autopilot agent: {agent_name}")
 
     brand_prompt = await build_brand_kit_prompt(project_id) if project_id else ""
-    if not brand_prompt:
+    memory_prompt = ""
+    if project_id:
+        try:
+            memory_prompt = await build_channel_memory_prompt(
+                project_id, channel=channel_map.get(agent_name, "twitter"),
+            )
+        except Exception:
+            memory_prompt = ""
+
+    extra_blocks = [b for b in (brand_prompt.strip(), memory_prompt.strip()) if b]
+    if not extra_blocks:
         return template
 
     return Agent(
         name=template.name,
         handoff_description=getattr(template, "handoff_description", None),
-        instructions=f"{template.instructions.rstrip()}\n\n{brand_prompt}",
+        instructions=f"{template.instructions.rstrip()}\n\n" + "\n\n".join(extra_blocks),
         tools=list(getattr(template, "tools", [])),
         model=template.model,
     )
@@ -223,6 +263,8 @@ async def execute_autopilot(project_id: int) -> list[dict]:
                 "title": f"[Autopilot] {insight['title']}",
                 "project_id": project_id,
             }
+            if action["approval_type"] == "twitter_post":
+                payload["text"] = content
             preview = {
                 "content_preview": content[:500],
                 "insight_type": insight_type,
