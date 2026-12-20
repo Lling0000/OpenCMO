@@ -39,9 +39,9 @@ export type BlogArticle = {
 };
 
 export const PUBLIC_HOME_NAV: PublicNavItem[] = [
-  { href: "/console", label: "landing.navProduct" },
-  { href: "/services", label: "landing.navServices" },
+  { href: "/sample-audit", label: "landing.navAuditExample" },
   { href: "/open-source", label: "landing.navOpenSource" },
+  { href: "/services", label: "landing.navServices" },
   { href: "/blog", label: "landing.navBlog" },
   { href: "/contact", label: "landing.navContact" },
 ];
@@ -229,16 +229,49 @@ export const BLOG_READER_PATHS: MarketingItem[] = [
 ];
 
 export const BLOG_DECISION_ARTICLE_SLUGS = [
+  "geo-ai-search-playbook-2026",
   "opencmo-vs-mautic-posthog",
   "who-should-use-opencmo",
 ] as const;
 
-export const BLOG_FEATURED_ARTICLE_SLUG = "opencmo-vs-mautic-posthog" as const;
+export const BLOG_FEATURED_ARTICLE_SLUG = "geo-ai-search-playbook-2026" as const;
 
 export const BLOG_ARTICLES: BlogArticle[] = [
   {
-    slug: "what-is-a-cmo",
+    slug: "geo-ai-search-playbook-2026",
     index: "01",
+    category: "blog.post13.category",
+    title: "blog.post13.title",
+    summary: "blog.post13.summary",
+    readTime: "blog.post13.readTime",
+    highlight: "blog.post13.highlight",
+    audience: "blog.post13.audience",
+    thesis: "blog.post13.thesis",
+    takeawayKeys: ["blog.post13.point1", "blog.post13.point2", "blog.post13.point3"],
+    sections: [
+      {
+        title: "blog.post13.section1Title",
+        body: "blog.post13.section1Body",
+      },
+      {
+        title: "blog.post13.section2Title",
+        body: "blog.post13.section2Body",
+      },
+      {
+        title: "blog.post13.section3Title",
+        body: "blog.post13.section3Body",
+      },
+      {
+        title: "blog.post13.section4Title",
+        body: "blog.post13.section4Body",
+      },
+    ],
+    accentClass:
+      "from-[#c96f45]/24 via-[#0f1f30] to-[#86c8bc]/20",
+  },
+  {
+    slug: "what-is-a-cmo",
+    index: "02",
     category: "blog.post7.category",
     title: "blog.post7.title",
     summary: "blog.post7.summary",
@@ -270,7 +303,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "what-is-product-marketing",
-    index: "02",
+    index: "03",
     category: "blog.post8.category",
     title: "blog.post8.title",
     summary: "blog.post8.summary",
@@ -302,7 +335,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "what-is-go-to-market-strategy",
-    index: "03",
+    index: "04",
     category: "blog.post9.category",
     title: "blog.post9.title",
     summary: "blog.post9.summary",
@@ -334,7 +367,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "what-is-brand-positioning",
-    index: "04",
+    index: "05",
     category: "blog.post10.category",
     title: "blog.post10.title",
     summary: "blog.post10.summary",
@@ -366,7 +399,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "demand-generation-vs-lead-generation",
-    index: "05",
+    index: "06",
     category: "blog.post11.category",
     title: "blog.post11.title",
     summary: "blog.post11.summary",
@@ -398,7 +431,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "ai-cmo-workspace",
-    index: "06",
+    index: "07",
     category: "blog.post1.category",
     title: "blog.post1.title",
     summary: "blog.post1.summary",
@@ -430,7 +463,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "visibility-operating-system",
-    index: "07",
+    index: "08",
     category: "blog.post2.category",
     title: "blog.post2.title",
     summary: "blog.post2.summary",
@@ -462,7 +495,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "crawler-readable-brand-surface",
-    index: "08",
+    index: "09",
     category: "blog.post3.category",
     title: "blog.post3.title",
     summary: "blog.post3.summary",
@@ -494,7 +527,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "inside-opencmo-workspace",
-    index: "09",
+    index: "10",
     category: "blog.post4.category",
     title: "blog.post4.title",
     summary: "blog.post4.summary",
@@ -526,7 +559,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "opencmo-vs-mautic-posthog",
-    index: "10",
+    index: "11",
     category: "blog.post12.category",
     title: "blog.post12.title",
     summary: "blog.post12.summary",
@@ -558,7 +591,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "who-should-use-opencmo",
-    index: "11",
+    index: "12",
     category: "blog.post5.category",
     title: "blog.post5.title",
     summary: "blog.post5.summary",
@@ -590,7 +623,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
   {
     slug: "first-30-days-with-opencmo",
-    index: "12",
+    index: "13",
     category: "blog.post6.category",
     title: "blog.post6.title",
     summary: "blog.post6.summary",

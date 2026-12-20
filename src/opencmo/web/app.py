@@ -56,98 +56,72 @@ _HREFLANG_BY_LOCALE = {
 
 _HOME_STATIC_SITE_COPY_BY_LOCALE = {
     "en": """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
-    <p>aidCMO</p>
-    <h1>OpenCMO free trial: enter one URL and open your own overseas growth console.</h1>
+    <p>aidCMO · OpenCMO</p>
+    <h1>Don't let AI answers recommend only your competitors.</h1>
     <p>
-      Each trial user gets an isolated OpenCMO growth console. Create a project,
-      scan SEO, AI Search, SERP, Reddit, Hacker News, X, and vertical communities,
-      then review comments, content, and page actions from one account.
+      OpenCMO is an Apache 2.0 open-source vertical SEO and GEO (Generative Engine Optimization)
+      growth console with an instant free trial (zero invite code, zero credit card). Paste one URL
+      to audit technical SEO, SERP rankings, and brand citations across 8 AI engines—Doubao,
+      DeepSeek, Qwen, Kimi, ChatGPT, Google Gemini, Claude, and Perplexity—then ship human-reviewed
+      community replies, comparison drafts, and technical fixes.
     </p>
   </header>
   <section>
-    <h2>Free trial growth console</h2>
+    <h2>Core vertical SEO + GEO capabilities</h2>
     <ul>
-      <li>Signup creates a personal account and isolated project surface.</li>
-      <li>Start from one URL and build a project context for the product.</li>
-      <li>Usage limits protect scanning, reports, and AI action costs during trial.</li>
+      <li>8-Engine GEO Visibility Lab across 5 buyer-intent funnel stages (TOFU, MOFU, VS, Alternative, BOFU).</li>
+      <li>Technical SEO &amp; AI Crawler Readiness: Core Web Vitals, HSTS/CSP, robots.txt AI bots, llms.txt, and Schema.org.</li>
+      <li>SERP Strike Zone (#4–#20) &amp; Earned Community Citations (Reddit, Hacker News, GitHub, X) behind human approval gates.</li>
     </ul>
   </section>
   <section>
-    <h2>OpenCMO — AI CMO growth console</h2>
-    <p>
-      The console connects monitoring, approvals, comments, content actions,
-      reports, and follow-up decisions while keeping each user's projects private.
-    </p>
+    <h2>Open-source &amp; public resources</h2>
     <ul>
-      <li>GitHub repository: https://github.com/Lling0000/OpenCMO</li>
-      <li>OpenCMO console: https://www.aidcmo.com/console</li>
-      <li>License: Apache 2.0 — https://github.com/Lling0000/OpenCMO/blob/main/LICENSE</li>
+      <li>GitHub repository (Apache 2.0): https://github.com/Lling0000/OpenCMO</li>
+      <li>Interactive sample audit: https://www.aidcmo.com/en/sample-audit</li>
+      <li>Open-source &amp; BYOK self-hosting: https://www.aidcmo.com/en/open-source</li>
+      <li>Private deployment &amp; customization: https://www.aidcmo.com/en/services</li>
+      <li>Field guide blog: https://www.aidcmo.com/en/blog</li>
       <li>Machine-readable summary: https://www.aidcmo.com/llms.txt</li>
       <li>Full LLM specification: https://www.aidcmo.com/llms-full.txt</li>
-    </ul>
-  </section>
-  <section>
-    <h2>Where to start</h2>
-    <p>
-      Start a free trial from one URL, inspect the open-source project, or contact
-      us for self-host and deployment support.
-    </p>
-    <ul>
-      <li>Product overview: https://www.aidcmo.com/en/services</li>
-      <li>Audit example: https://www.aidcmo.com/en/sample-audit</li>
-      <li>Open-source project: https://www.aidcmo.com/en/open-source</li>
-      <li>OpenCMO console: https://www.aidcmo.com/console</li>
-      <li>Contact: 867762462f@gmail.com</li>
+      <li>Direct contact: 867762462f@gmail.com</li>
     </ul>
   </section>
 </main>
 """.strip(),
     "zh": """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
-    <p>aidCMO</p>
-    <h1>OpenCMO 免费试用：输入一个 URL，开启自己的海外增长控制台。</h1>
+    <p>aidCMO · OpenCMO</p>
+    <h1>别让 AI 回答里，只有你的竞品。</h1>
     <p>
-      每个试用用户都会获得独立的 OpenCMO 增长控制台。创建自己的产品项目，
-      扫描 SEO、AI 搜索、SERP、Reddit、Hacker News、X 和垂直社区，
-      再把发现转成评论、内容和页面优化动作。
+      OpenCMO 是一款 Apache 2.0 开源、免邀请码免费试用的垂直 SEO 与 GEO（生成式引擎优化）增长控制台。
+      输入一个 URL，即可同步监测技术 SEO、SERP 黄金突破区，以及豆包、DeepSeek、通义千问、Kimi 和
+      ChatGPT、谷歌 Gemini、Claude、Perplexity 共 8 大 AI 搜索引擎的品牌引用份额（AI SoV），
+      并将发现转化为经人工审核的社区回复、BLUF 对比内容与页面优化动作。
     </p>
   </header>
   <section>
-    <h2>免费试用增长控制台</h2>
+    <h2>核心垂直能力（SEO + GEO）</h2>
     <ul>
-      <li>注册后创建个人 account，项目和动作只属于当前用户。</li>
-      <li>从一行 URL 开始，为产品建立可持续追踪的项目上下文。</li>
-      <li>试用额度限制项目、扫描和报告成本，先验证真实需求。</li>
+      <li>8 大 AI 引擎 GEO 实验室：按 TOFU / MOFU / VS 竞品 / Alternative / BOFU 五阶段买家意图实测推荐率与引用份额。</li>
+      <li>技术 SEO 与 AI 爬虫体检：一站检查 Core Web Vitals、HSTS/CSP、robots.txt AI 爬虫策略、llms.txt 与 Schema.org。</li>
+      <li>SERP 黄金突破区（#4–#20）与社区信源归因：监听 Reddit、Hacker News、GitHub、X 高权重讨论，人工复核后执行。</li>
     </ul>
   </section>
   <section>
-    <h2>OpenCMO — AI CMO 操作界面</h2>
-    <p>
-      这个增长控制台把监控、审批、评论、内容动作、报告和后续判断连接起来，
-      同时让每个用户只看到自己的项目界面。
-    </p>
+    <h2>关键公开入口与开源资源</h2>
     <ul>
-      <li>GitHub 仓库: https://github.com/Lling0000/OpenCMO</li>
-      <li>OpenCMO 增长控制台: https://www.aidcmo.com/console</li>
-      <li>许可证: Apache 2.0 — https://github.com/Lling0000/OpenCMO/blob/main/LICENSE</li>
+      <li>GitHub 开源仓库 (Apache 2.0): https://github.com/Lling0000/OpenCMO</li>
+      <li>完整示例审计: https://www.aidcmo.com/zh/sample-audit</li>
+      <li>开源自部署指南 (BYOK): https://www.aidcmo.com/zh/open-source</li>
+      <li>私有化部署与定制: https://www.aidcmo.com/zh/services</li>
+      <li>GEO 实战博客: https://www.aidcmo.com/zh/blog</li>
       <li>机器可读摘要: https://www.aidcmo.com/llms.txt</li>
       <li>完整机器文档: https://www.aidcmo.com/llms-full.txt</li>
-    </ul>
-  </section>
-  <section>
-    <h2>从哪里开始</h2>
-    <p>
-      可以从免费试用开始，也可以查看开源项目，或联系自部署和部署支持。
-    </p>
-    <ul>
-      <li>产品概览: https://www.aidcmo.com/zh/services</li>
-      <li>审计样例: https://www.aidcmo.com/zh/sample-audit</li>
-      <li>开源项目: https://www.aidcmo.com/zh/open-source</li>
-      <li>OpenCMO 增长控制台: https://www.aidcmo.com/console</li>
-      <li>联系: 867762462f@gmail.com</li>
+      <li>直接联系邮箱: 867762462f@gmail.com</li>
     </ul>
   </section>
 </main>
@@ -221,6 +195,29 @@ _BLOG_STATIC_SITE_COPY_BY_LOCALE = {
 }
 
 _BLOG_ARTICLE_METADATA = [
+    {
+        "slug": "geo-ai-search-playbook-2026",
+        "path": "/blog/geo-ai-search-playbook-2026",
+        "title": "2026 GEO Playbook: How to Get Cited by Doubao, DeepSeek, and ChatGPT",
+        "title_zh": "2026 GEO 实战指南：如何让豆包、DeepSeek 与 ChatGPT 主动推荐你的产品",
+        "summary": (
+            "Ranking #5 on Google no longer guarantees buyers will hear your name. "
+            "Learn how to audit AI crawlers, test 8 engines (Doubao, DeepSeek, Qwen, Kimi, "
+            "ChatGPT, Google Gemini, Claude, Perplexity), and ship BLUF comparison content."
+        ),
+        "summary_zh": (
+            "2026 年，Google 排第 5 名已不再保证买家会听说你的名字。拆解 AI 爬虫体检、"
+            "豆包/DeepSeek/通义千问/Kimi 与 ChatGPT/Gemini/Claude/Perplexity 8 引擎漏斗实测，以及 BLUF 对比与社区信源闭环。"
+        ),
+        "thesis": (
+            "Winning GEO requires synchronizing Owned entity clarity (llms.txt, Schema, BLUF pages) "
+            "with Earned third-party consensus (Reddit, HN, GitHub) and tracking AI Share of Voice."
+        ),
+        "thesis_zh": (
+            "赢下 GEO 的核心不是单点发稿，而是把自有官网清晰度（llms.txt + Schema + BLUF 对比页）与第三方社区信源"
+            "（Reddit / HN / GitHub）同步推进，并用 AI 引用份额持续衡量。"
+        ),
+    },
     {
         "slug": "what-is-a-cmo",
         "path": "/blog/what-is-a-cmo",
@@ -644,67 +641,70 @@ _SERVICE_PAGE_METADATA_BY_PATH = {
         ],
     },
     "hosted": {
-        "title": "Join the hosted OpenCMO waitlist | aidCMO",
-        "title_zh": "加入 hosted OpenCMO waitlist | aidCMO",
-        "description": "Join the hosted OpenCMO waitlist, then choose hosted access, self-hosting, or private customization.",
-        "description_zh": "加入 hosted OpenCMO waitlist,再决定使用 hosted 访问、从 GitHub 自部署或做私有化定制。",
-        "heading": "Join the hosted OpenCMO waitlist",
-        "heading_zh": "加入 hosted OpenCMO waitlist",
+        "title": "OpenCMO Hosted Free Trial & Team Updates | aidCMO",
+        "title_zh": "OpenCMO 在线免费试用与团队托管通知 | aidCMO",
+        "description": "Personal free trial is already open with zero invite code. Subscribe for team workspaces, higher daily quotas, and managed private clouds.",
+        "description_zh": "OpenCMO 个人免费试用已免邀请码直接开放。订阅团队协作空间、更高每日额度与托管私有实例通知。",
+        "heading": "OpenCMO hosted free trial & team updates",
+        "heading_zh": "OpenCMO 在线免费试用与团队托管通知",
         "bullets": [
-            "Get notified when hosted OpenCMO access is ready.",
-            "Choose hosted access, self-hosting, or private customization later.",
-            "Keep the open-source GitHub path available for full control.",
+            "Personal free trial is already open with zero invite code and no credit card.",
+            "Subscribe for priority notice on team workspaces and higher daily quotas.",
+            "Self-host the Apache 2.0 codebase anytime with BYOK.",
         ],
         "bullets_zh": [
-            "hosted OpenCMO 开放访问时获取通知。",
-            "之后再选择 hosted 访问、自部署或私有化定制。",
-            "需要完全控制时仍可从 GitHub 自部署。",
+            "个人托管免费试用已免邀请码、免信用卡直接开放。",
+            "订阅团队协作空间、更高每日扫描额度与托管私有实例更新。",
+            "随时可从 GitHub 基于 Apache 2.0 与自有 Key 自部署。",
         ],
     },
     "open-source": {
-        "title": "OpenCMO Open-Source Growth System | aidCMO",
-        "title_zh": "OpenCMO 开源增长系统 | aidCMO",
+        "title": "OpenCMO Open-Source SEO & GEO Stack (Apache 2.0) | aidCMO",
+        "title_zh": "OpenCMO 开源 SEO & GEO 架构（Apache 2.0）| aidCMO",
         "description": (
-            "OpenCMO is the open-source system behind aidCMO's SEO, GEO, SERP, "
-            "community, and AI visibility methodology."
+            "Self-host OpenCMO under Apache 2.0 with BYOK across Doubao, DeepSeek, Qwen, Kimi, "
+            "ChatGPT, Google Gemini, Claude, and Perplexity—zero token markup and full data ownership."
         ),
-        "description_zh": "OpenCMO 是 aidCMO SEO、GEO、SERP、社区和 AI 可见度方法论背后的开源系统。",
-        "heading": "OpenCMO technical support",
-        "heading_zh": "OpenCMO 技术支持",
+        "description_zh": (
+            "OpenCMO 采用 Apache 2.0 完整开源，支持使用自有 API Key（BYOK）私有部署，"
+            "覆盖豆包、DeepSeek、通义千问、Kimi 与 ChatGPT、谷歌 Gemini、Claude、Perplexity 8 大 AI 引擎。"
+        ),
+        "heading": "OpenCMO Open-Source SEO & GEO Stack",
+        "heading_zh": "OpenCMO 开源 SEO & GEO 架构",
         "bullets": [
-            "OpenCMO remains a public Apache 2.0 open-source project.",
-            "It analyzes SEO, GEO, SERP, community discussion, and AI visibility signals.",
-            "aidCMO uses this method in visibility diagnosis, content strategy, and growth execution.",
-            "The public site keeps hosted access, private customization, and self-hosting as separate paths.",
+            "Apache 2.0 open-source license with full Python + React codebase on GitHub.",
+            "Native BYOK across China (Doubao, DeepSeek, Qwen, Kimi) and global AI search engines.",
+            "Identical architecture powers both the free hosted trial at aidcmo.com and self-hosted installs.",
+            "Human-in-the-loop Review & Publish approval gates built in.",
         ],
         "bullets_zh": [
-            "OpenCMO 保留为 Apache 2.0 开源项目。",
-            "它用于分析 SEO、GEO、SERP、社区讨论和 AI 可见度信号。",
-            "aidCMO 将这套方法用于可见度诊断、内容策略和增长执行。",
-            "公开站将 hosted 访问、私有化定制和自部署作为三条独立路径。",
+            "Apache 2.0 开源协议，完整 Python + React 源码托管于 GitHub。",
+            "原生 BYOK 架构，同步支持豆包/DeepSeek/通义千问/Kimi 及海外 4 大 AI 搜索引擎。",
+            "与 aidcmo.com 免邀请码免费试用同源同构，随时无缝自部署。",
+            "内置 Review & Publish 人工先审后发审批护栏。",
         ],
     },
     "contact": {
-        "title": "Contact aidCMO | OpenCMO private customization",
-        "title_zh": "联系 aidCMO | OpenCMO 私有化定制",
+        "title": "Contact aidCMO | OpenCMO Private Customization & Support",
+        "title_zh": "联系 aidCMO | OpenCMO 私有化定制与部署支持",
         "description": (
-            "Contact aidCMO for OpenCMO private customization, self-host help, "
-            "or hosted access questions."
+            "Contact aidCMO (867762462f@gmail.com) for OpenCMO private customization, "
+            "self-host support, or free trial questions."
         ),
-        "description_zh": "联系 aidCMO 咨询 OpenCMO 私有化定制、自部署支持,或 hosted 访问问题。",
+        "description_zh": "联系 aidCMO（867762462f@gmail.com）咨询 OpenCMO 私有化定制、自部署支持或免费试用问题。",
         "heading": "Contact aidCMO",
         "heading_zh": "联系 aidCMO",
         "bullets": [
             "Email: 867762462f@gmail.com",
-            "For private customization, share your deployment target and workflow needs.",
-            "For self-host help, mention which deployment target (Docker, bare metal, etc.).",
-            "For hosted access, join the hosted waitlist.",
+            "For private customization, share your deployment target and priority SEO/GEO workflows.",
+            "For self-host help, mention your target environment (Docker, bare metal, VPC).",
+            "For instant free trial, register directly at https://www.aidcmo.com/signup with no invite code.",
         ],
         "bullets_zh": [
-            "邮箱: 867762462f@gmail.com",
-            "私有化定制:请提供部署目标和需要适配的工作流。",
-            "自部署支持:请告知部署目标(Docker、裸机等)。",
-            "hosted 访问:请加入 hosted waitlist。",
+            "直达邮箱：867762462f@gmail.com",
+            "私有化定制：说明你的网站、部署环境与优先 SEO/GEO 工作流。",
+            "自部署支持：说明运行环境（Docker、裸机或私有云）。",
+            "在线免费试用：直接访问 https://www.aidcmo.com/signup 免邀请码注册体验。",
         ],
     },
 }

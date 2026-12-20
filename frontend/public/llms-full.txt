@@ -18,7 +18,7 @@ OpenCMO（托管官网 aidCMO）是一套采用 Apache 2.0 许可的开源垂直
 
 ## 2. Why OpenCMO Exists in the 2026 Search + AI Era
 
-Traditional SEO dashboards only measure blue-link rankings, while standalone GEO trackers only report AI mentions without helping teams fix technical crawlability or earn third-party citations. In 2026, discovery happens across both traditional search engines (Google, Bing) and generative answer engines (ChatGPT Search, Perplexity, Claude, Gemini / Google AI Mode, DeepSeek, Doubao, Kimi).
+Traditional SEO dashboards only measure blue-link rankings, while standalone GEO trackers only report AI mentions without helping teams fix technical crawlability or earn third-party citations. In 2026, discovery happens across both traditional search engines (Google, Bing) and generative answer engines — China's top 4 (Doubao / 豆包, DeepSeek, Qwen / 通义千问, Kimi) and Global top 4 (ChatGPT Search, Google Gemini / AI Mode, Claude, Perplexity).
 
 OpenCMO unifies five connected stages in one loop:
 1. **Diagnose (Technical SEO & AI Crawler Readiness)**: Audit Core Web Vitals (LCP, CLS, TBT, INP), HTTPS/HSTS/CSP security headers, `robots.txt` AI crawler policies, `llms.txt` / `llms-full.txt`, Schema.org `@graph` structured data, and SSR HTML readability.
@@ -31,17 +31,17 @@ OpenCMO unifies five connected stages in one loop:
 
 ## 3. Supported Surfaces & Engines
 
-### Global AI Search Engines
-- **ChatGPT Search** (`OAI-SearchBot` / `ChatGPT-User` — relies on Bing index, official docs, and Reddit discussions)
-- **Perplexity** (`PerplexityBot` — relies on live web retrieval, in-depth comparisons, and inline citations)
-- **Claude** (`ClaudeBot` — values technical documentation, GitHub repositories, and structured guides)
-- **Gemini / Google AI Mode** (`Google-Extended` — closely tied to Google Knowledge Graph, Schema.org entities, and Top-10 SERP)
-
-### China AI Search Engines
+### China AI Search Engines (Doubao First)
 - **Doubao / 豆包** (`Bytespider` index, vertical media, structured Q&A)
 - **DeepSeek** (open-source ecosystems, GitHub repositories, Chinese technical benchmarks)
 - **Qwen / 通义千问** (Alibaba ecosystem content, Chinese encyclopedia, vertical product reviews)
 - **Kimi** (long-form Chinese guides, Zhihu/Juejin, live web retrieval)
+
+### Global AI Search Engines
+- **ChatGPT Search** (`OAI-SearchBot` / `ChatGPT-User` — relies on Bing index, official docs, and Reddit discussions)
+- **Google Gemini / AI Mode** (`Google-Extended` — closely tied to Google Knowledge Graph, Schema.org entities, and Top-10 SERP)
+- **Claude** (`ClaudeBot` — values technical documentation, GitHub repositories, and structured guides)
+- **Perplexity** (`PerplexityBot` — relies on live web retrieval, in-depth comparisons, and inline citations)
 
 ### Community & Developer Citation Surfaces
 - Reddit, Hacker News, X / Twitter, GitHub, Dev.to, YouTube, Bluesky.

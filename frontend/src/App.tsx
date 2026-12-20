@@ -147,28 +147,28 @@ function AppRoutes() {
       <Route path="/" element={<LocalizedPublicPage locale="zh"><LandingPage /></LocalizedPublicPage>} />
       <Route path="/en" element={<LocalizedPublicPage locale="en"><LandingPage /></LocalizedPublicPage>} />
       <Route path="/zh" element={<LocalizedPublicPage locale="zh"><LandingPage /></LocalizedPublicPage>} />
-      <Route path="/services" element={<ServicesPage />} />
+      <Route path="/services" element={<LocalizedPublicPage locale="zh"><ServicesPage /></LocalizedPublicPage>} />
       <Route path="/en/services" element={<LocalizedPublicPage locale="en"><ServicesPage /></LocalizedPublicPage>} />
       <Route path="/zh/services" element={<LocalizedPublicPage locale="zh"><ServicesPage /></LocalizedPublicPage>} />
-      <Route path="/hosted" element={<HostedWaitlistPage />} />
+      <Route path="/hosted" element={<LocalizedPublicPage locale="zh"><HostedWaitlistPage /></LocalizedPublicPage>} />
       <Route path="/en/hosted" element={<LocalizedPublicPage locale="en"><HostedWaitlistPage /></LocalizedPublicPage>} />
       <Route path="/zh/hosted" element={<LocalizedPublicPage locale="zh"><HostedWaitlistPage /></LocalizedPublicPage>} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
-      <Route path="/open-source" element={<PublicServicePage kind="open-source" />} />
+      <Route path="/open-source" element={localizedService("zh", "open-source")} />
       <Route path="/en/open-source" element={localizedService("en", "open-source")} />
       <Route path="/zh/open-source" element={localizedService("zh", "open-source")} />
-      <Route path="/contact" element={<PublicServicePage kind="contact" />} />
+      <Route path="/contact" element={localizedService("zh", "contact")} />
       <Route path="/en/contact" element={localizedService("en", "contact")} />
       <Route path="/zh/contact" element={localizedService("zh", "contact")} />
-      <Route path="/sample-audit" element={<SampleAuditPage />} />
+      <Route path="/sample-audit" element={<LocalizedPublicPage locale="zh"><SampleAuditPage /></LocalizedPublicPage>} />
       <Route path="/en/sample-audit" element={<LocalizedPublicPage locale="en"><SampleAuditPage /></LocalizedPublicPage>} />
       <Route path="/zh/sample-audit" element={<LocalizedPublicPage locale="zh"><SampleAuditPage /></LocalizedPublicPage>} />
-      <Route path="/blog" element={<BlogPage />} />
+      <Route path="/blog" element={<LocalizedPublicPage locale="zh"><BlogPage /></LocalizedPublicPage>} />
       <Route path="/en/blog" element={<LocalizedPublicPage locale="en"><BlogPage /></LocalizedPublicPage>} />
       <Route path="/zh/blog" element={<LocalizedPublicPage locale="zh"><BlogPage /></LocalizedPublicPage>} />
-      <Route path="/blog/:slug" element={<BlogArticlePage />} />
+      <Route path="/blog/:slug" element={<LocalizedPublicPage locale="zh"><BlogArticlePage /></LocalizedPublicPage>} />
       <Route path="/en/blog/:slug" element={<LocalizedPublicPage locale="en"><BlogArticlePage /></LocalizedPublicPage>} />
       <Route path="/zh/blog/:slug" element={<LocalizedPublicPage locale="zh"><BlogArticlePage /></LocalizedPublicPage>} />
       <Route

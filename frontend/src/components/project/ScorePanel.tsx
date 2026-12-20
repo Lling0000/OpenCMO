@@ -100,7 +100,7 @@ function KpiDrillCard({
       </div>
 
       <div className="mt-2 flex items-end justify-between gap-1.5">
-        <p className={`line-clamp-2 text-[11.5px] leading-4 font-medium ${palette.subtext}`}>
+        <p className={`min-w-0 break-words text-[11.5px] leading-4 font-medium ${palette.subtext}`}>
           {subtext}
         </p>
         {to && (

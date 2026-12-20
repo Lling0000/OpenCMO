@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   Code2,
+  Copy,
   KeyRound,
   LayoutDashboard,
   Mail,
@@ -76,7 +79,19 @@ const BRIEF_FIELDS = [
 ] as const;
 
 export function ServicesPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale === "zh";
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      // Clipboard API may be unavailable
+    }
+  };
 
   usePublicPageMetadata({
     title: t("service.audit.metaTitle"),
@@ -110,8 +125,22 @@ export function ServicesPage() {
                   <Mail size={16} />
                   {t("service.audit.heroCta")}
                 </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-5 py-3.5 text-sm font-semibold text-white/90 transition-colors hover:border-white/28 hover:bg-white/[0.1] hover:text-white"
+                >
+                  {copiedEmail ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
+                  {copiedEmail
+                    ? isZh
+                      ? "已复制邮箱"
+                      : "Email copied"
+                    : isZh
+                      ? "复制邮箱"
+                      : "Copy email"}
+                </button>
                 <Link
-                  to="/console"
+                  to="/signup"
                   className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-6 py-3.5 text-sm font-semibold text-white/90 transition-colors hover:border-white/28 hover:bg-white/[0.1] hover:text-white"
                 >
                   <LayoutDashboard size={16} />

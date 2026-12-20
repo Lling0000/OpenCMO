@@ -42,6 +42,8 @@
 
 ## Public Field Guide Articles
 
+- https://www.aidcmo.com/zh/blog/geo-ai-search-playbook-2026
+- https://www.aidcmo.com/en/blog/geo-ai-search-playbook-2026
 - https://www.aidcmo.com/en/blog/what-is-a-cmo
 - https://www.aidcmo.com/en/blog/what-is-product-marketing
 - https://www.aidcmo.com/en/blog/what-is-go-to-market-strategy

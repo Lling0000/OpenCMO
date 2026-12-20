@@ -1,14 +1,15 @@
-import { ArrowLeft, ArrowUpRight, NotebookPen, ScrollText } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, NotebookPen, ScrollText, Sparkles } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router";
 import { SiteFooter } from "../components/layout/SiteFooter";
 import { PublicSiteHeader } from "../components/marketing/PublicSiteHeader";
 import { SectionReveal } from "../components/marketing/SectionReveal";
 import {
   BLOG_ARTICLES,
-  PUBLIC_BLOG_NAV,
+  PUBLIC_HOME_NAV,
   findBlogArticleBySlug,
   getBlogIndexPath,
   getLocalizedBlogArticlePath,
+  getSampleAuditPath,
 } from "../content/marketing";
 import { usePublicPageMetadata } from "../hooks/usePublicPageMetadata";
 import { usePublicSeoLocale } from "../hooks/usePublicSeoLocale";
@@ -16,7 +17,8 @@ import { useI18n } from "../i18n";
 
 export function BlogArticlePage() {
   const { slug = "" } = useParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale === "zh";
   const seoLocale = usePublicSeoLocale();
   const article = findBlogArticleBySlug(slug);
 
@@ -31,91 +33,125 @@ export function BlogArticlePage() {
   }
 
   const relatedArticles = BLOG_ARTICLES.filter((item) => item.slug !== article.slug).slice(0, 3);
+  const sampleAuditHref = getSampleAuditPath(seoLocale);
 
   return (
-    <div className="min-h-screen bg-[#f6efe5] text-slate-950">
-      <PublicSiteHeader items={PUBLIC_BLOG_NAV} theme="light" />
+    <div className="min-h-screen bg-[#07111c] text-white">
+      <PublicSiteHeader items={PUBLIC_HOME_NAV} theme="dark" />
 
       <main className="pb-16">
-        <section className="relative overflow-hidden border-b border-black/8 bg-[#08141f] text-white">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_16%,rgba(201,111,69,0.28),transparent_24%),radial-gradient(circle_at_82%_18%,rgba(134,200,188,0.2),transparent_24%),linear-gradient(135deg,#08141f_0%,#0c2538_46%,#08141f_100%)]" />
-
-          <div className="relative mx-auto max-w-5xl px-4 py-16 lg:px-8 lg:py-20">
+        {/* Article Hero */}
+        <section className="relative overflow-hidden border-b border-white/[0.08] bg-hero-spotlight">
+          <div className="relative mx-auto max-w-5xl px-4 py-14 lg:px-8 lg:py-20">
             <Link
               to={getBlogIndexPath(seoLocale)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/8 px-4 py-2 text-sm font-semibold text-white transition-colors hover:border-white/28 hover:bg-white/12"
+              className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white/85 transition-colors hover:border-white/28 hover:bg-white/[0.1] hover:text-white"
             >
-              <ArrowLeft size={15} />
+              <ArrowLeft size={14} />
               {t("landing.navBlog")}
             </Link>
 
-            <article className="mt-8">
-              <div className="flex flex-wrap items-center gap-3 text-sm text-[#f3dcc9]">
-                <span className="rounded-full border border-white/14 bg-white/8 px-3 py-1 font-semibold uppercase tracking-[0.22em]">
+            <article className="mt-7">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#e49b76]">
+                <span className="rounded-full border border-[#86c8bc]/30 bg-[#86c8bc]/12 px-3 py-1 font-semibold uppercase tracking-[0.16em] text-[#86c8bc]">
                   {t(article.category)}
                 </span>
-                <span className="inline-flex items-center gap-2">
-                  <NotebookPen size={15} />
+                <span className="inline-flex items-center gap-1.5 text-white/60">
+                  <NotebookPen size={14} />
                   {t(article.readTime)}
                 </span>
               </div>
 
-              <h1 className="font-display mt-6 max-w-4xl text-4xl font-semibold tracking-tight sm:text-5xl lg:text-[3.4rem] lg:leading-[1.02]">
+              <h1 className="font-display text-balance mt-5 max-w-4xl text-3xl font-semibold leading-[1.12] tracking-tight text-white sm:text-5xl">
                 {t(article.title)}
               </h1>
-              <p className="mt-5 max-w-3xl text-lg leading-8 text-white/72 sm:text-xl">
+              <p className="mt-5 max-w-3xl text-base leading-8 text-white/70 sm:text-lg">
                 {t(article.summary)}
               </p>
-              <div className="mt-6 rounded-[1.6rem] border border-white/12 bg-white/7 p-5 text-base leading-8 text-white/76">
+              <div className="mt-6 rounded-2xl border border-[#86c8bc]/25 bg-[#86c8bc]/[0.07] p-5 text-sm leading-7 text-emerald-100 sm:text-base">
                 {t(article.highlight)}
               </div>
             </article>
           </div>
         </section>
 
+        {/* Body + Sticky Reader Sidebar */}
         <SectionReveal className="mx-auto max-w-5xl px-4 pt-12 lg:px-8">
-          <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-              <div className={`rounded-[1.6rem] border border-black/8 bg-gradient-to-br ${article.accentClass} p-5 shadow-[0_18px_50px_rgba(8,32,50,0.08)]`}>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+          <div className="grid gap-6 lg:grid-cols-[290px_minmax(0,1fr)]">
+            <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e49b76]">
                   {t("blog.audienceLabel")}
                 </p>
-                <p className="mt-3 text-sm leading-7 text-slate-800">
+                <p className="mt-2.5 text-xs leading-6 text-white/75">
                   {t(article.audience)}
                 </p>
-                <div className="mt-5 border-t border-black/8 pt-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+                <div className="mt-4 border-t border-white/10 pt-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#86c8bc]">
                     {t("blog.thesisLabel")}
                   </p>
-                  <p className="mt-3 text-sm leading-7 text-slate-800">
+                  <p className="mt-2.5 text-xs leading-6 text-white/78">
                     {t(article.thesis)}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-[1.6rem] border border-black/8 bg-white/78 p-5 shadow-[0_18px_50px_rgba(8,32,50,0.05)]">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <ScrollText size={15} />
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
+                  <ScrollText size={14} className="text-[#86c8bc]" />
                   <span>{t("blog.takeawaysLabel")}</span>
                 </div>
-                <div className="mt-4 space-y-3">
-                  {article.takeawayKeys.map((key) => (
-                    <p key={key} className="text-sm leading-6 text-slate-700">
-                      {t(key)}
-                    </p>
+                <ul className="mt-3.5 space-y-2.5">
+                  {article.takeawayKeys.map((key, idx) => (
+                    <li key={key} className="flex items-start gap-2.5 text-xs leading-6 text-white/70">
+                      <span className="font-mono font-bold text-[#86c8bc]">0{idx + 1}</span>
+                      <span>{t(key)}</span>
+                    </li>
                   ))}
+                </ul>
+              </div>
+
+              {/* Contextual Product CTA */}
+              <div className="rounded-2xl border border-[#c96f45]/35 bg-gradient-to-b from-[#c96f45]/15 to-white/[0.03] p-5">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e49b76]">
+                  <Sparkles size={13} />
+                  {isZh ? "立即用你的网站实测" : "Test your site free"}
+                </div>
+                <p className="mt-2 text-xs leading-6 text-white/75">
+                  {isZh
+                    ? "免邀请码免费试用 OpenCMO：同步查清技术 SEO、豆包/DeepSeek/ChatGPT 8 大引擎引用份额与信源缺口。"
+                    : "Start a free trial with zero invite code: audit technical SEO and 8-engine AI citations (Doubao, DeepSeek, ChatGPT, Perplexity)."}
+                </p>
+                <div className="mt-4 flex flex-col gap-2">
+                  <Link
+                    to="/signup"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#f7ecde] px-4 py-2.5 text-xs font-semibold text-[#081b2b] transition hover:bg-white"
+                  >
+                    {isZh ? "免费检测我的网站" : "Audit my website free"}
+                    <ArrowRight size={13} />
+                  </Link>
+                  <Link
+                    to={sampleAuditHref}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white/85 transition hover:border-white/25 hover:text-white"
+                  >
+                    {t("landing.sampleCta")}
+                  </Link>
                 </div>
               </div>
             </aside>
 
-            <article className="rounded-[2rem] border border-black/8 bg-white/80 p-6 shadow-[0_18px_60px_rgba(8,32,50,0.06)] sm:p-8">
+            <article className="rounded-3xl border border-white/10 bg-[#0b1624]/90 p-6 shadow-[0_18px_60px_rgba(0,0,0,0.28)] sm:p-9">
               <div className="space-y-8">
-                {article.sections.map((section) => (
-                  <section key={section.title} className="border-b border-black/6 pb-8 last:border-none last:pb-0">
-                    <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-[2rem]">
+                {article.sections.map((section, idx) => (
+                  <section
+                    key={section.title}
+                    className="border-b border-white/[0.08] pb-8 last:border-none last:pb-0"
+                  >
+                    <p className="font-mono text-[11px] font-semibold text-[#86c8bc]">0{idx + 1}</p>
+                    <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight text-white sm:text-[1.75rem]">
                       {t(section.title)}
                     </h2>
-                    <p className="mt-4 max-w-3xl text-base leading-8 text-slate-700">
+                    <p className="mt-4 text-base leading-8 text-white/76">
                       {t(section.body)}
                     </p>
                   </section>
@@ -125,19 +161,20 @@ export function BlogArticlePage() {
           </div>
         </SectionReveal>
 
-        <SectionReveal className="mx-auto max-w-5xl px-4 pt-14 lg:px-8">
-          <div className="flex flex-col gap-4 border-b border-black/8 pb-8 lg:flex-row lg:items-end lg:justify-between">
+        {/* Related Articles */}
+        <SectionReveal className="mx-auto max-w-5xl px-4 pt-16 lg:px-8">
+          <div className="flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
-              <p className="text-sm font-semibold uppercase tracking-[0.26em] text-[#c96f45]">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#e49b76]">
                 {t("blog.libraryTitle")}
               </p>
-              <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+              <h2 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                 {t("blog.deepDiveSubtitle")}
               </h2>
             </div>
             <Link
               to={getBlogIndexPath(seoLocale)}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 transition-colors hover:text-slate-950"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f7ecde] transition-colors hover:text-white"
             >
               {t("landing.navBlog")}
               <ArrowUpRight size={15} />
@@ -149,22 +186,24 @@ export function BlogArticlePage() {
               <Link
                 key={item.slug}
                 to={getLocalizedBlogArticlePath(item.slug, seoLocale)}
-                className="group rounded-[1.6rem] border border-black/8 bg-white/78 p-5 shadow-[0_18px_50px_rgba(8,32,50,0.05)] transition-transform duration-300 hover:-translate-y-1"
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition-all hover:border-white/22 hover:bg-white/[0.06]"
               >
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  {t(item.category)}
-                </p>
-                <h3 className="font-display mt-4 text-xl font-semibold tracking-tight text-slate-950">
-                  {t(item.title)}
-                </h3>
-                <p className="mt-3 text-sm leading-7 text-slate-700">
-                  {t(item.summary)}
-                </p>
-                <div className="mt-4 flex items-center justify-between border-t border-black/8 pt-4 text-sm font-semibold text-slate-700">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#86c8bc]">
+                    {t(item.category)}
+                  </p>
+                  <h3 className="font-display mt-3 text-lg font-semibold leading-6 tracking-tight text-white group-hover:text-[#f7ecde]">
+                    {t(item.title)}
+                  </h3>
+                  <p className="mt-2.5 line-clamp-3 text-xs leading-6 text-white/64">
+                    {t(item.summary)}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3.5 text-xs font-semibold text-white/60">
                   <span>{t(item.readTime)}</span>
-                  <span className="inline-flex items-center gap-1 text-slate-900">
+                  <span className="inline-flex items-center gap-1 text-[#f7ecde]">
                     {t("blog.readArticleCta")}
-                    <ArrowUpRight size={15} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    <ArrowUpRight size={14} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </span>
                 </div>
               </Link>
@@ -172,7 +211,7 @@ export function BlogArticlePage() {
           </div>
         </SectionReveal>
 
-        <div className="mx-auto max-w-5xl px-4 pt-16 lg:px-8">
+        <div className="mx-auto max-w-5xl px-4 pt-12 lg:px-8">
           <SiteFooter variant="public" />
         </div>
       </main>
