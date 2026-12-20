@@ -201,7 +201,7 @@ export function SeoPage() {
           </div>
 
           {origin && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 lg:w-[340px]">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 lg:w-[390px]">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
                 {t("seo.quickInspectLabel")}
               </p>
@@ -212,10 +212,10 @@ export function SeoPage() {
                     href={`${origin}${ep}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-between gap-1.5 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 font-mono text-xs text-white/85 transition hover:border-sky-300/60 hover:bg-white/[0.12] hover:text-white"
+                    className="inline-flex items-center justify-between gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-white/[0.06] px-2.5 py-2 font-mono text-[11px] text-white/85 transition hover:border-sky-300/60 hover:bg-white/[0.12] hover:text-white"
                   >
-                    <span className="truncate">{ep}</span>
-                    <ExternalLink size={12} className="shrink-0 opacity-70" />
+                    <span>{ep}</span>
+                    <ExternalLink size={11} className="shrink-0 opacity-70" />
                   </a>
                 ))}
               </div>

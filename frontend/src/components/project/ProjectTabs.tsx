@@ -28,7 +28,7 @@ interface NavTab {
 
 const PRIMARY_SEO_GEO_TABS: NavTab[] = [
   { path: "", labelKey: "project.overview", icon: LayoutDashboard },
-  { path: "/geo", labelKey: "project.geo", icon: Sparkles, badge: "GEO" },
+  { path: "/geo", labelKey: "project.geo", icon: Sparkles, badge: "AI" },
   { path: "/seo", labelKey: "project.seo", icon: Gauge },
   { path: "/serp", labelKey: "project.serp", icon: Search },
   { path: "/community", labelKey: "project.community", icon: MessageSquare },

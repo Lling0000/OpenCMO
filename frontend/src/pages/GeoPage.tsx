@@ -546,9 +546,9 @@ export function GeoPage() {
                       className="rounded-xl border border-slate-200/80 bg-white p-3 transition-colors hover:border-slate-300"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-slate-900">{engine.name}</span>
+                        <span className="truncate text-xs font-semibold text-slate-900">{engine.name}</span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             engine.status === "live"
                               ? "bg-emerald-50 text-emerald-700"
                               : engine.status === "config"
