@@ -129,7 +129,8 @@ jobs:
           echo "==> Waiting for local health endpoint..."
           HEALTH_OK=0
           for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8081/api/v1/health | grep -q '"ok":true'; then
+            HEALTH_BODY=$(curl -fsS http://127.0.0.1:8081/api/v1/health 2>/dev/null || true)
+            if grep -q '"ok":true' <<< "$HEALTH_BODY"; then
               HEALTH_OK=1
               break
             fi
@@ -142,8 +143,11 @@ jobs:
           fi
 
           echo "==> Verifying public SEO/GEO endpoints"
-          curl -fsS http://127.0.0.1:8081/robots.txt | grep -q "OAI-SearchBot"
-          curl -fsS http://127.0.0.1:8081/llms.txt | grep -q "Lling0000/OpenCMO"
-          curl -fsS http://127.0.0.1:8081/llms-full.txt | grep -q "Complete Technical & GEO Reference"
+          ROBOTS_BODY=$(curl -fsS http://127.0.0.1:8081/robots.txt)
+          LLMS_BODY=$(curl -fsS http://127.0.0.1:8081/llms.txt)
+          LLMS_FULL_BODY=$(curl -fsS http://127.0.0.1:8081/llms-full.txt)
+          grep -q "OAI-SearchBot" <<< "$ROBOTS_BODY"
+          grep -q "Lling0000/OpenCMO" <<< "$LLMS_BODY"
+          grep -q "Complete Technical & GEO Reference" <<< "$LLMS_FULL_BODY"
           echo "==> Deploy succeeded for commit ${GIT_SHA}"
           EOF

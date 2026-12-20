@@ -1,27 +1,27 @@
 import { useState, type FormEvent } from "react";
 import {
-  Activity,
   ArrowRight,
-  BarChart3,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   FileSearch,
+  Flame,
   Github,
-  Globe,
   Layers,
-  Lock,
-  MessageSquareText,
+  Minus,
   Search,
   ShieldCheck,
   Sparkles,
-  Zap,
-  type LucideIcon,
+  Terminal,
+  X,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { SiteFooter } from "../components/layout/SiteFooter";
 import { PublicSiteHeader } from "../components/marketing/PublicSiteHeader";
 import { SectionReveal } from "../components/marketing/SectionReveal";
 import { BuiltInOpen } from "../components/marketing/BuiltInOpen";
+import { HeroInteractiveDemo } from "../components/marketing/HeroInteractiveDemo";
 import { useAuth } from "../components/auth/useAuth";
 import {
   PUBLIC_HOME_NAV,
@@ -36,276 +36,109 @@ import { normalizeWebsiteUrl } from "../utils/url";
 const GITHUB_REPO_URL = "https://github.com/Lling0000/OpenCMO";
 const CONTACT_EMAIL = "867762462f@gmail.com";
 
-const SIGNAL_LANES: Array<{
-  key: "landing.boardStream1" | "landing.boardStream2" | "landing.boardStream3";
-  icon: LucideIcon;
-  accent: string;
-}> = [
-  {
-    key: "landing.boardStream1",
-    icon: Lock,
-    accent: "bg-[#c96f45]/15 text-[#e49b76]",
-  },
-  {
-    key: "landing.boardStream2",
-    icon: Zap,
-    accent: "bg-[#86c8bc]/15 text-[#86c8bc]",
-  },
-  {
-    key: "landing.boardStream3",
-    icon: ShieldCheck,
-    accent: "bg-indigo-400/15 text-indigo-300",
-  },
-];
+const QUICKSTART_CMD = `git clone https://github.com/Lling0000/OpenCMO.git
+cd OpenCMO && pip install -e ".[all]"
+opencmo-web  # 打开本地 SEO + GEO 增长控制台`;
 
-const PIPELINE_STAGES = [
-  "landing.stage1",
-  "landing.stage2",
-  "landing.stage3",
-  "landing.stage4",
-  "landing.stage5",
-  "landing.stage6",
-] as const;
+const QUICKSTART_CMD_EN = `git clone https://github.com/Lling0000/OpenCMO.git
+cd OpenCMO && pip install -e ".[all]"
+opencmo-web  # Launch your local SEO + GEO console`;
 
-const HERO_BADGES = [
-  "landing.heroBadgeOpenSource",
-  "landing.heroBadgeLicense",
-  "landing.heroBadgeSelfHost",
-  "landing.heroBadgeByok",
-] as const;
+interface CompareRow {
+  labelZh: string;
+  labelEn: string;
+  opencmoZh: string;
+  opencmoEn: string;
+  geoSaasZh: string;
+  geoSaasEn: string;
+  geoSaasState: "yes" | "partial" | "no";
+  seoToolsZh: string;
+  seoToolsEn: string;
+  seoToolsState: "yes" | "partial" | "no";
+}
 
-const PRODUCT_METRICS = [
+const COMPARE_ROWS: CompareRow[] = [
   {
-    label: "landing.productMetricSeoLabel",
-    value: "14",
-    detail: "landing.productMetricSeoDetail",
+    labelZh: "技术 SEO + SERP 排名追踪",
+    labelEn: "Technical SEO & SERP Tracking",
+    opencmoZh: "内置（CWV + #4–#20 突破区）",
+    opencmoEn: "Built-in (CWV + Strike Zone)",
+    geoSaasZh: "多数缺失或仅基础检查",
+    geoSaasEn: "Limited or missing",
+    geoSaasState: "partial",
+    seoToolsZh: "强项",
+    seoToolsEn: "Strong",
+    seoToolsState: "yes",
   },
   {
-    label: "landing.productMetricAiLabel",
-    value: "3",
-    detail: "landing.productMetricAiDetail",
+    labelZh: "多引擎 GEO 可见度 & AI SoV",
+    labelEn: "Multi-Engine GEO & AI SoV",
+    opencmoZh: "海外 + 中文双覆盖（含 DeepSeek/豆包/Kimi）",
+    opencmoEn: "Global + China (ChatGPT to DeepSeek)",
+    geoSaasZh: "仅侧重海外英文引擎",
+    geoSaasEn: "Mostly US/EN engines only",
+    geoSaasState: "partial",
+    seoToolsZh: "附加插件，颗粒度浅",
+    seoToolsEn: "Add-on, shallow visibility",
+    seoToolsState: "partial",
   },
   {
-    label: "landing.productMetricCommunityLabel",
-    value: "3",
-    detail: "landing.productMetricCommunityDetail",
-  },
-] as const;
-
-const PRODUCT_SURFACES: Array<{
-  icon: LucideIcon;
-  title: string;
-  body: string;
-  accent: string;
-}> = [
-  {
-    icon: Search,
-    title: "landing.productSurfaceSeoTitle",
-    body: "landing.productSurfaceSeoBody",
-    accent: "bg-sky-50 text-sky-600",
+    labelZh: "从诊断到执行（草稿 + 社区回复 + 审批）",
+    labelEn: "Action Loop (Drafts + Replies + Approvals)",
+    opencmoZh: "完整闭环，人工先审后发",
+    opencmoEn: "Full loop with human approvals",
+    geoSaasZh: "大多停留在监测报表",
+    geoSaasEn: "Mostly monitoring dashboards",
+    geoSaasState: "partial",
+    seoToolsZh: "仅提供数据，无执行流",
+    seoToolsEn: "Data only, no execution",
+    seoToolsState: "no",
   },
   {
-    icon: Globe,
-    title: "landing.productSurfaceAiTitle",
-    body: "landing.productSurfaceAiBody",
-    accent: "bg-emerald-50 text-emerald-600",
+    labelZh: "开源 & 私有化自部署（BYOK）",
+    labelEn: "Open Source & Self-Hosting (BYOK)",
+    opencmoZh: "Apache 2.0 完整开源，自有 Key 零加价",
+    opencmoEn: "Apache 2.0 · Zero API markup",
+    geoSaasZh: "闭源黑盒 SaaS",
+    geoSaasEn: "Closed-source SaaS",
+    geoSaasState: "no",
+    seoToolsZh: "闭源 SaaS",
+    seoToolsEn: "Closed SaaS",
+    seoToolsState: "no",
   },
   {
-    icon: MessageSquareText,
-    title: "landing.productSurfaceCommunityTitle",
-    body: "landing.productSurfaceCommunityBody",
-    accent: "bg-amber-50 text-amber-700",
-  },
-] as const;
-
-const PRODUCT_ACTIONS = [
-  "landing.productAction1",
-  "landing.productAction2",
-  "landing.productAction3",
-] as const;
-
-const PRODUCT_CARDS: Array<{
-  icon: LucideIcon;
-  title: "landing.productCardProjectTitle" | "landing.productCardScanTitle" | "landing.productCardReviewTitle";
-  body: "landing.productCardProjectDesc" | "landing.productCardScanDesc" | "landing.productCardReviewDesc";
-  accent: string;
-}> = [
-  {
-    icon: Layers,
-    title: "landing.productCardProjectTitle",
-    body: "landing.productCardProjectDesc",
-    accent: "bg-[#c96f45]/15 text-[#e49b76]",
-  },
-  {
-    icon: ShieldCheck,
-    title: "landing.productCardScanTitle",
-    body: "landing.productCardScanDesc",
-    accent: "bg-[#86c8bc]/15 text-[#86c8bc]",
-  },
-  {
-    icon: BarChart3,
-    title: "landing.productCardReviewTitle",
-    body: "landing.productCardReviewDesc",
-    accent: "bg-indigo-400/15 text-indigo-300",
+    labelZh: "起步门槛与成本",
+    labelEn: "Pricing & Onboarding",
+    opencmoZh: "免邀请码免费试用 · 自部署永久免费",
+    opencmoEn: "Instant free trial · Free self-host",
+    geoSaasZh: "$399 – $1,500+ / 月（常需预约演示）",
+    geoSaasEn: "$399–$1,500+/mo (sales-gated)",
+    geoSaasState: "no",
+    seoToolsZh: "$129 – $449 / 月",
+    seoToolsEn: "$129–$449/mo",
+    seoToolsState: "partial",
   },
 ];
 
-function ProductConsolePreview({ consoleHref = "/console" }: { consoleHref?: string }) {
-  const { t } = useI18n();
-
-  return (
-    <div className="relative mx-auto mt-14 max-w-6xl">
-      {/* Subtle warm ambient halo behind console preview */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-6 -top-8 bottom-8 rounded-[3rem] bg-[radial-gradient(ellipse_at_top,rgba(201,111,69,0.22),rgba(134,200,188,0.08)_45%,transparent_75%)] blur-2xl"
-      />
-
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#f8fafc] text-slate-950 shadow-[0_32px_100px_rgba(0,0,0,0.48)]">
-        {/* Browser window chrome bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-100/90 px-4 py-2.5 sm:px-5">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400/85" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400/85" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/85" />
-          </div>
-          <div className="hidden rounded-full border border-slate-200/90 bg-white px-4 py-1 text-[11px] font-medium text-slate-500 sm:inline-flex sm:items-center sm:gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            <span>aidcmo.com/console</span>
-          </div>
-          <div className="w-10" aria-hidden="true" />
-        </div>
-
-        {/* App preview header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#082032] to-[#133854] text-white shadow-sm">
-              <Activity size={18} />
-            </div>
-            <div className="min-w-0 text-left">
-              <p className="text-sm font-semibold text-slate-950">{t("landing.productPreviewTitle")}</p>
-              <p className="truncate text-xs text-slate-500">{t("landing.productPreviewProject")}</p>
-            </div>
-          </div>
-          <Link
-            to={consoleHref}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#082032] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#11314a] sm:text-sm"
-          >
-            {t("landing.workspaceCta")}
-            <ArrowRight size={14} />
-          </Link>
-        </div>
-
-        <div className="grid gap-0 lg:grid-cols-[270px_minmax(0,1fr)]">
-          <aside className="border-b border-slate-200 bg-slate-50/90 p-5 lg:border-b-0 lg:border-r">
-            <p className="text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-              {t("landing.productPreviewSidebarTitle")}
-            </p>
-            <div className="mt-3.5 space-y-2.5">
-              {PRODUCT_SURFACES.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.title}
-                    className="flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-                  >
-                    <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.accent}`}>
-                      <Icon size={15} />
-                    </div>
-                    <div className="min-w-0 text-left">
-                      <p className="text-sm font-semibold text-slate-900">{t(item.title as never)}</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">{t(item.body as never)}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </aside>
-
-          <div className="p-5 sm:p-6">
-            <div className="grid gap-3 sm:grid-cols-3">
-              {PRODUCT_METRICS.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
-                >
-                  <p className="text-xs font-semibold text-slate-500">{t(item.label as never)}</p>
-                  <p className="mt-2.5 font-display text-3xl font-semibold text-slate-950 tabular-nums">
-                    {item.value}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{t(item.detail as never)}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-              <section className="rounded-2xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                      {t("landing.productPreviewPipelineLabel")}
-                    </p>
-                    <h2 className="mt-1.5 text-lg font-semibold text-slate-950 sm:text-xl">
-                      {t("landing.productPreviewPipelineTitle")}
-                    </h2>
-                  </div>
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#c96f45]/10 text-[#c96f45]">
-                    <BarChart3 size={18} />
-                  </div>
-                </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                  {["landing.stage2", "landing.stage4", "landing.stage6"].map((key, index) => (
-                    <div key={key} className="rounded-xl border border-slate-100 bg-slate-50/90 px-3.5 py-3">
-                      <p className="text-[11px] font-semibold text-slate-400 tabular-nums">0{index + 1}</p>
-                      <p className="mt-1.5 text-sm font-semibold text-slate-800">{t(key as never)}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 space-y-2">
-                  {PRODUCT_ACTIONS.map((key) => (
-                    <div
-                      key={key}
-                      className="flex items-start gap-2.5 rounded-xl border border-emerald-200/60 bg-emerald-50/60 px-3.5 py-2.5"
-                    >
-                      <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <p className="text-xs leading-6 text-slate-700 sm:text-sm">{t(key)}</p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-gradient-to-br from-[#081f31] to-[#0c2b42] p-5 text-left text-white shadow-sm">
-                <div>
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-[#f7ecde]">
-                    <MessageSquareText size={18} />
-                  </div>
-                  <h2 className="mt-5 font-display text-xl font-semibold">{t("landing.productPreviewReportTitle")}</h2>
-                  <p className="mt-3 text-sm leading-6 text-white/70">{t("landing.productPreviewReportBody")}</p>
-                </div>
-                <div className="mt-5 rounded-xl border border-white/12 bg-white/[0.07] px-3.5 py-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-amber-400" />
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
-                      {t("landing.productPreviewReviewLabel")}
-                    </p>
-                  </div>
-                  <p className="mt-1.5 text-sm font-semibold text-white">{t("landing.productPreviewReviewValue")}</p>
-                </div>
-              </section>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function StatusIcon({ state }: { state: "yes" | "partial" | "no" }) {
+  if (state === "yes") {
+    return <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />;
+  }
+  if (state === "partial") {
+    return <Minus size={15} className="shrink-0 text-amber-400" />;
+  }
+  return <X size={15} className="shrink-0 text-rose-400" />;
 }
 
 export function LandingPage() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isZh = locale === "zh";
   const auth = useAuth();
   const seoLocale = usePublicSeoLocale();
   const navigate = useNavigate();
   const [homepageUrl, setHomepageUrl] = useState("");
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
   const normalizedHomepageUrl = homepageUrl.trim() ? normalizeWebsiteUrl(homepageUrl.trim()) : "";
   const consoleTarget = normalizedHomepageUrl
     ? `/console?url=${encodeURIComponent(normalizedHomepageUrl)}`
@@ -328,35 +161,91 @@ export function LandingPage() {
     navigate(consoleHref);
   };
 
+  const handleCopyQuickstart = async () => {
+    try {
+      await navigator.clipboard.writeText(isZh ? QUICKSTART_CMD : QUICKSTART_CMD_EN);
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 2000);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  };
+
+  const faqs = isZh
+    ? [
+        {
+          q: "GEO（生成式引擎优化）和传统 SEO 有什么区别？为什么需要同时做？",
+          a: "传统 SEO 争取 Google/Bing 蓝色链接点击；GEO 争取 ChatGPT、Perplexity、Claude、Gemini、DeepSeek、豆包、Kimi 在直接回答买家问题时点名推荐并引用你的品牌。2026 年两者高度共生：Google AI Mode 与 ChatGPT Search 仍依赖高质量技术 SEO 与 Top 10 索引，但决定推荐谁的关键是结构化实体定义、BLUF 对比内容和第三方社区共识。",
+        },
+        {
+          q: "注册需要邀请码或信用卡吗？",
+          a: "不需要。无需邀请码、无需绑卡，注册即拥有独立隔离的个人增长控制台，支持创建项目、运行全渠道 SEO/GEO 扫描并查看行动建议。",
+        },
+        {
+          q: "OpenCMO 真的开源吗？能用自己的 API Key 私有部署吗？",
+          a: "是的。OpenCMO 在 GitHub（Lling0000/OpenCMO）以 Apache 2.0 完整开源，支持使用自己的 OpenAI / Gemini / DeepSeek / Tavily 等 Key（BYOK）一键私有部署，数据 100% 留在你自己的服务器上。",
+        },
+        {
+          q: "OpenCMO 会自动在 Reddit / X 发垃圾评论吗？",
+          a: "绝不会。所有社区回复草稿、对比博客与外发动作默认进入 Review & Publish 人工审批队列，并附带原始帖子链接与语境，由你逐条确认后再执行。",
+        },
+      ]
+    : [
+        {
+          q: "How is GEO different from traditional SEO, and why run both together?",
+          a: "Traditional SEO wins blue-link clicks on Google and Bing; GEO wins direct brand recommendations and inline citations inside ChatGPT, Perplexity, Claude, Gemini, DeepSeek, Doubao, and Kimi. In 2026 they compound each other: answer engines rely on crawlable technical SEO and Top-10 SERPs, plus structured entity clarity and trusted third-party community proof.",
+        },
+        {
+          q: "Do I need an invite code or credit card to try OpenCMO?",
+          a: "No. Signup is open with zero invite code and no credit card required—you immediately get an isolated personal console to scan your site and run GEO tests.",
+        },
+        {
+          q: "Is OpenCMO genuinely open-source and self-hostable with BYOK?",
+          a: "Yes. OpenCMO is Apache 2.0 licensed at github.com/Lling0000/OpenCMO. Bring your own OpenAI, Gemini, DeepSeek, or search API keys and deploy on your own server with zero markup.",
+        },
+        {
+          q: "Does OpenCMO auto-spam communities without human review?",
+          a: "Never. Every drafted Reddit/HN/X reply and comparison article lands in Review & Publish with full source evidence attached so a human always approves before anything goes live.",
+        },
+      ];
+
   return (
     <div className="min-h-screen bg-[#07111c] text-white">
       <PublicSiteHeader items={PUBLIC_HOME_NAV} theme="dark" consoleHref={consoleHref} />
 
       <main className="overflow-hidden">
-        {/* Hero ----------------------------------------------------- */}
+        {/* 1. HERO: Sharp Pain-Point Hook + URL Command Bar + Interactive 4-Tab GEO Sandbox */}
         <section className="relative bg-hero-spotlight">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-hero-grid [mask-image:radial-gradient(ellipse_75%_60%_at_50%_15%,#000_25%,transparent_85%)]"
+            className="pointer-events-none absolute inset-0 bg-hero-grid [mask-image:radial-gradient(ellipse_78%_60%_at_50%_14%,#000_25%,transparent_86%)]"
           />
 
-          <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-14 text-center sm:pb-20 sm:pt-20 lg:px-8">
+          <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-12 text-center sm:pb-20 sm:pt-18 lg:px-8">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-4 py-1.5 text-xs font-semibold tracking-wide text-[#f7ecde] backdrop-blur">
               <Sparkles size={13} className="text-[#e49b76]" />
-              <span>{t("landing.heroEyebrow")}</span>
+              <span>
+                {isZh
+                  ? "开源垂直 SEO + GEO 增长系统 · Apache 2.0 · 免邀请码直接试用"
+                  : "Open-Source Vertical SEO + GEO Console · Apache 2.0 · Instant Free Trial"}
+              </span>
             </div>
 
-            <h1 className="font-display text-balance whitespace-pre-line mx-auto mt-6 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-tight text-white sm:text-5xl lg:text-[3.75rem]">
-              {t("landing.heroTitle")}
+            <h1 className="font-display text-balance whitespace-pre-line mx-auto mt-6 max-w-4xl text-4xl font-semibold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.9rem]">
+              {isZh
+                ? "别让 AI 回答里，\n只有你的竞品。"
+                : "Don't let AI answers\nrecommend only your competitors."}
             </h1>
 
-            <p className="text-balance mx-auto mt-6 max-w-2xl text-base leading-7 text-white/68 sm:text-lg sm:leading-8">
-              {t("landing.heroSubtitle")}
+            <p className="text-balance mx-auto mt-5 max-w-2xl text-base leading-7 text-white/68 sm:text-lg sm:leading-8">
+              {isZh
+                ? "当买家问 ChatGPT、Perplexity、DeepSeek 或豆包“买什么工具好”时，AI 正在推荐谁？输入一个 URL，立刻查清你的 SEO 体检、AI 引用份额与信源缺口，并自动起草可审核的增长动作。"
+                : "When buyers ask ChatGPT, Perplexity, Claude, or DeepSeek what to buy, who gets cited? Paste one URL to audit technical SEO, AI Share of Voice, and citation gaps—then ship human-reviewed fixes."}
             </p>
 
             {/* Primary URL Command Bar */}
-            <form onSubmit={handleHeroUrlSubmit} className="mx-auto mt-9 max-w-2xl">
-              <div className="flex flex-col gap-2.5 rounded-2xl border border-white/15 bg-white/[0.07] p-2 shadow-[0_20px_60px_rgba(0,0,0,0.34)] backdrop-blur-xl transition-all focus-within:border-[#c96f45]/70 focus-within:bg-white/[0.09] sm:flex-row sm:items-center sm:rounded-full">
+            <form onSubmit={handleHeroUrlSubmit} className="mx-auto mt-8 max-w-2xl">
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-white/15 bg-white/[0.07] p-2 shadow-[0_20px_60px_rgba(0,0,0,0.36)] backdrop-blur-xl transition-all focus-within:border-[#c96f45]/75 focus-within:bg-white/[0.09] sm:flex-row sm:items-center sm:rounded-full">
                 <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-slate-950 sm:rounded-full">
                   <Search size={18} className="shrink-0 text-slate-400" />
                   <input
@@ -371,185 +260,314 @@ export function LandingPage() {
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#f7ecde] to-[#f1dec5] px-6 text-sm font-semibold text-[#081b2b] shadow-[0_8px_24px_rgba(247,236,222,0.2)] transition-all hover:from-white hover:to-[#f7ecde] active:scale-[0.99] sm:rounded-full"
+                  className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#f7ecde] to-[#f1dec5] px-6 text-sm font-semibold text-[#081b2b] shadow-[0_8px_24px_rgba(247,236,222,0.22)] transition-all hover:from-white hover:to-[#f7ecde] active:scale-[0.99] sm:rounded-full"
                 >
-                  {t("landing.heroUrlCta")}
+                  {isZh ? "免费检测我的网站" : "Audit my website free"}
                   <ArrowRight size={15} />
                 </button>
               </div>
             </form>
 
-            <p className="mx-auto mt-4 max-w-xl text-xs leading-6 text-white/52 sm:text-sm">
-              {t("landing.heroTrialNote")}
-            </p>
-
-            {/* Clean secondary actions — no duplicate Start free trial CTA */}
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            {/* Quick secondary actions + trust strip */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs text-white/58">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 size={13} className="text-[#86c8bc]" />
+                {isZh ? "免邀请码 · 无需信用卡" : "No invite code · No credit card"}
+              </span>
+              <span aria-hidden="true" className="text-white/20">·</span>
               <Link
                 to={sampleAuditHref}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold text-white/90 transition-all hover:border-white/28 hover:bg-white/[0.11] hover:text-white"
+                className="inline-flex items-center gap-1.5 font-semibold text-white/80 underline-offset-4 transition hover:text-white hover:underline"
               >
-                <FileSearch size={15} className="text-[#86c8bc]" />
+                <FileSearch size={13} className="text-[#86c8bc]" />
                 {t("landing.sampleCta")}
-                <ArrowRight size={14} className="opacity-75" />
               </Link>
+              <span aria-hidden="true" className="text-white/20">·</span>
               <a
                 href={GITHUB_REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-transparent px-5 py-2.5 text-sm font-semibold text-white/75 transition-all hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
+                className="inline-flex items-center gap-1.5 font-semibold text-white/80 underline-offset-4 transition hover:text-white hover:underline"
               >
-                <Github size={15} />
-                {t("landing.heroSecondaryCta")}
-                <ExternalLink size={13} className="opacity-70" />
+                <Github size={13} />
+                {isZh ? "GitHub 源码（Apache 2.0）" : "GitHub Source (Apache 2.0)"}
+                <ExternalLink size={11} className="opacity-65" />
               </a>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
-              {HERO_BADGES.map((key) => (
-                <span
-                  key={key}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.03] px-3 py-1 text-xs font-medium text-white/65"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#86c8bc]" />
-                  {t(key)}
-                </span>
-              ))}
-            </div>
-
-            {/* 2026 AI Search & GEO Engine Coverage Strip */}
-            <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-white/48">
-              <span className="uppercase tracking-[0.14em] text-[#e49b76]/85">GEO Engines</span>
-              <span aria-hidden="true" className="text-white/20">·</span>
-              {["ChatGPT Search", "Perplexity", "Claude", "Gemini / AI Mode", "DeepSeek", "豆包", "Kimi"].map((engine) => (
-                <span
-                  key={engine}
-                  className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-0.5 text-white/65"
-                >
-                  {engine}
-                </span>
-              ))}
-            </div>
-
-            <ProductConsolePreview consoleHref={consoleHref} />
+            {/* Interactive 4-Tab Live Product Sandbox */}
+            <HeroInteractiveDemo consoleHref={consoleHref} />
           </div>
         </section>
 
-        {/* Built in the open --------------------------------------- */}
+        {/* 2. Real Live GitHub Proof */}
         <BuiltInOpen />
 
-        {/* What OpenCMO does --------------------------------------- */}
+        {/* 3. Asymmetric 2026 Bento Grid: Show Concrete Capabilities Instead of Fluff */}
         <section className="bg-[#07111c]">
           <div className="mx-auto max-w-7xl px-4 py-20 lg:px-8 lg:py-24">
             <SectionReveal>
               <div className="max-w-3xl">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#86c8bc]">
-                  {t("landing.signalBoardEyebrow")}
+                  {isZh ? "为什么传统 SEO 工具在 2026 年不够用了" : "WHY LEGACY SEO TOOLS MISS HALF THE FUNNEL"}
                 </p>
                 <h2 className="font-display text-balance mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  {t("landing.signalBoardTitle")}
+                  {isZh
+                    ? "把「看见 AI 怎么说你」和「把优化真正落地」放进同一套系统。"
+                    : "Unify AI visibility diagnostics and human-reviewed execution in one console."}
                 </h2>
-                <p className="mt-4 text-base leading-7 text-white/66">
-                  {t("landing.signalBoardSummary")}
-                </p>
               </div>
             </SectionReveal>
 
-            <div className="mt-10 grid gap-4 lg:grid-cols-3">
-              {SIGNAL_LANES.map((item, idx) => {
-                const Icon = item.icon;
-                return (
-                  <SectionReveal key={item.key} delay={idx * 0.05}>
-                    <div className="h-full rounded-2xl border border-white/[0.08] bg-white/[0.03] p-6 transition-colors hover:border-white/16 hover:bg-white/[0.05]">
-                      <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.accent}`}>
-                        <Icon size={18} />
-                      </div>
-                      <p className="mt-4 text-sm leading-7 text-white/78 sm:text-base">{t(item.key)}</p>
+            <div className="mt-10 grid gap-4 lg:grid-cols-12">
+              {/* Bento 1 (7 cols): Funnel Prompt Lab */}
+              <SectionReveal className="lg:col-span-7">
+                <div className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-white/[0.02] p-6 transition-colors hover:border-white/20">
+                  <div>
+                    <div className="inline-flex items-center gap-2 rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                      <Sparkles size={13} />
+                      {isZh ? "5 阶段买家意图漏斗" : "5-Stage Buyer-Intent Funnel"}
                     </div>
-                  </SectionReveal>
-                );
-              })}
+                    <h3 className="mt-4 font-display text-2xl font-semibold text-white">
+                      {isZh
+                        ? "别只测品牌词——测试真正决定成交的 5 类 AI 问法"
+                        : "Test the 5 buyer prompts that actually drive pipeline"}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-6 text-white/65">
+                      {isZh
+                        ? "OpenCMO 按 TOFU 品类认知、MOFU 功能评估、VS 竞品对比、Alternative 替代方案、BOFU 定价口碑自动生成测试库，一键跨海内外引擎实测。"
+                        : "Auto-generate prompts across TOFU discovery, MOFU evaluation, VS competitor, Alternatives, and BOFU pricing—then test them across global and China answer engines in one click."}
+                    </p>
+                  </div>
+                  <div className="mt-6 grid gap-2 sm:grid-cols-5">
+                    {[
+                      { k: "TOFU", vZh: "品类短名单", vEn: "Shortlist" },
+                      { k: "MOFU", vZh: "能力准确度", vEn: "Accuracy" },
+                      { k: "VS", vZh: "正面对比", vEn: "Head-to-Head" },
+                      { k: "ALT", vZh: "竞品替代", vEn: "Switching" },
+                      { k: "BOFU", vZh: "定价与口碑", vEn: "Purchase" },
+                    ].map((stage, i) => (
+                      <div
+                        key={stage.k}
+                        className="rounded-xl border border-white/10 bg-[#07111c]/80 px-3 py-2.5"
+                      >
+                        <p className="font-mono text-[10px] font-bold text-[#86c8bc]">
+                          0{i + 1} · {stage.k}
+                        </p>
+                        <p className="mt-1 text-xs font-semibold text-white/90">
+                          {isZh ? stage.vZh : stage.vEn}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </SectionReveal>
+
+              {/* Bento 2 (5 cols): SERP Strike Zone -> GEO Handoff */}
+              <SectionReveal delay={0.05} className="lg:col-span-5">
+                <div className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-gradient-to-br from-amber-400/[0.07] to-white/[0.02] p-6 transition-colors hover:border-amber-300/30">
+                  <div>
+                    <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-300">
+                      <Flame size={13} />
+                      {isZh ? "SERP × GEO 双联动" : "SERP × GEO Flywheel"}
+                    </div>
+                    <h3 className="mt-4 font-display text-2xl font-semibold text-white">
+                      {isZh ? "锁定 #4–#20 黄金突破区" : "Target #4–#20 Strike Zone keywords"}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-6 text-white/65">
+                      {isZh
+                        ? "把第 4–20 名的词推入前 3，既拿传统搜索流量，又大幅拉升 Google AI Overviews 与 Perplexity 引用率。每个词支持一键送入 GEO 实验室实测。"
+                        : "Lifting #4–#20 rankings into the Top 3 compounds both organic clicks and Google AI Overviews citations. Send any tracked keyword straight into the GEO tester."}
+                    </p>
+                  </div>
+                  <div className="mt-6 space-y-2 rounded-2xl border border-white/10 bg-[#07111c]/85 p-3.5 text-xs">
+                    {[
+                      { kw: "open source geo tool", pos: "#6", tag: "Strike Zone" },
+                      { kw: "ai search visibility audit", pos: "#9", tag: "Strike Zone" },
+                      { kw: "llms.txt generator", pos: "#3", tag: "Top 3 Moat" },
+                    ].map((row) => (
+                      <div key={row.kw} className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] px-3 py-2">
+                        <span className="truncate font-mono text-white/85">{row.kw}</span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                            {row.pos}
+                          </span>
+                          <span className="text-[10px] font-semibold text-[#86c8bc]">→ GEO</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </SectionReveal>
+
+              {/* Bento 3 (5 cols): Community Citations + Guardrails */}
+              <SectionReveal delay={0.08} className="lg:col-span-5">
+                <div className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-gradient-to-br from-indigo-400/[0.07] to-white/[0.02] p-6 transition-colors hover:border-indigo-300/30">
+                  <div>
+                    <div className="inline-flex items-center gap-2 rounded-full bg-indigo-400/15 px-3 py-1 text-xs font-semibold text-indigo-300">
+                      <Layers size={13} />
+                      {isZh ? "第三方信源 + 人工护栏" : "Earned Citations + Human Guardrails"}
+                    </div>
+                    <h3 className="mt-4 font-display text-2xl font-semibold text-white">
+                      {isZh ? "抢占 AI 最爱引用的真实社区讨论" : "Win the community threads LLMs actually cite"}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-6 text-white/65">
+                      {isZh
+                        ? "持续监听 Reddit、Hacker News、GitHub、Dev.to 与 X 的高相关问答，起草非广告式专业回复，全部经由人工审批后发布。"
+                        : "Monitor Reddit, Hacker News, GitHub, Dev.to, and X for high-intent discussions—stage helpful, non-spammy replies behind a human approval queue."}
+                    </p>
+                  </div>
+                  <div className="mt-6 flex flex-wrap gap-2">
+                    {["Reddit", "Hacker News", "GitHub", "X / Twitter", "Dev.to", "YouTube"].map((src) => (
+                      <span
+                        key={src}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-white/80"
+                      >
+                        <ShieldCheck size={12} className="text-indigo-300" />
+                        {src}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </SectionReveal>
+
+              {/* Bento 4 (7 cols): Self-host CLI + BYOK */}
+              <SectionReveal delay={0.12} className="lg:col-span-7">
+                <div className="flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-gradient-to-br from-[#c96f45]/[0.1] to-white/[0.02] p-6 transition-colors hover:border-[#e49b76]/35">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="inline-flex items-center gap-2 rounded-full bg-[#c96f45]/20 px-3 py-1 text-xs font-semibold text-[#e49b76]">
+                        <Terminal size={13} />
+                        {isZh ? "开源可自部署 · BYOK 零加价" : "Self-Hostable · BYOK Ready"}
+                      </div>
+                      <h3 className="mt-4 font-display text-2xl font-semibold text-white">
+                        {isZh ? "在线即开即用，或 3 行命令跑在自己服务器" : "Use hosted free trial, or self-host in 3 commands"}
+                      </h3>
+                      <p className="mt-2 text-sm leading-6 text-white/65">
+                        {isZh
+                          ? "支持直接填入你自己的 Gemini / OpenAI / DeepSeek / Tavily Key，没有中间商加价，也不担心数据出境或厂商锁定。"
+                          : "Plug in your own Gemini, OpenAI, DeepSeek, or Tavily API keys—zero token markup, full data ownership, Apache 2.0 freedom."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 overflow-hidden rounded-2xl border border-white/12 bg-[#050c15]">
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-[11px] text-white/45">
+                      <span className="font-mono">zsh — Apache 2.0 Quickstart</span>
+                      <button
+                        type="button"
+                        onClick={handleCopyQuickstart}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 font-sans text-xs font-medium text-white/80 transition hover:bg-white/[0.12] hover:text-white"
+                      >
+                        {copiedCmd ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                        {copiedCmd ? (isZh ? "已复制" : "Copied") : isZh ? "复制命令" : "Copy"}
+                      </button>
+                    </div>
+                    <pre className="overflow-x-auto p-4 font-mono text-xs leading-6 text-[#86c8bc]">
+                      <code>{isZh ? QUICKSTART_CMD : QUICKSTART_CMD_EN}</code>
+                    </pre>
+                  </div>
+                </div>
+              </SectionReveal>
             </div>
           </div>
         </section>
 
-        {/* Pipeline ------------------------------------------------ */}
-        <section className="border-y border-white/[0.07] bg-[#06101b]">
+        {/* 4. Transparent Comparison Table: OpenCMO vs Closed GEO SaaS vs Legacy SEO */}
+        <section className="border-y border-white/[0.08] bg-[#06101b]">
           <div className="mx-auto max-w-7xl px-4 py-20 lg:px-8 lg:py-24">
             <SectionReveal>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e49b76]">
-                {t("landing.boardStagesTitle")}
-              </p>
-              <h2 className="font-display text-balance mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {t("landing.metricPipelineValue")} · {t("landing.metricChannelsValue")}
-              </h2>
+              <div className="max-w-3xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e49b76]">
+                  {isZh ? "硬核选型对比" : "HOW OPENCMO COMPARES"}
+                </p>
+                <h2 className="font-display text-balance mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                  {isZh
+                    ? "不用每年花 $5,000+ 买一块只看不能改的 GEO 仪表盘。"
+                    : "Stop paying $5,000+/yr for a closed monitoring dashboard that can't ship fixes."}
+                </h2>
+              </div>
             </SectionReveal>
 
-            <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {PIPELINE_STAGES.map((key, idx) => (
-                <SectionReveal key={key} delay={idx * 0.04}>
-                  <div className="flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-4 transition-colors hover:border-white/16 hover:bg-white/[0.05]">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.08] font-display text-xs font-semibold text-[#f7ecde] tabular-nums">
-                      0{idx + 1}
-                    </span>
-                    <span className="text-sm font-semibold text-white/88">
-                      {t(key)}
-                    </span>
-                  </div>
-                </SectionReveal>
+            <div className="mt-10 overflow-x-auto rounded-3xl border border-white/10 bg-[#081523]">
+              <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-xs uppercase tracking-[0.12em] text-white/50">
+                    <th className="px-6 py-4 font-semibold">{isZh ? "核心维度" : "Capability"}</th>
+                    <th className="bg-emerald-400/[0.07] px-6 py-4 font-bold text-[#86c8bc]">
+                      OpenCMO (aidCMO)
+                    </th>
+                    <th className="px-6 py-4 font-semibold">
+                      {isZh ? "闭源 GEO SaaS（Profound / Peec 等）" : "Closed GEO SaaS (Profound, Peec)"}
+                    </th>
+                    <th className="px-6 py-4 font-semibold">
+                      {isZh ? "传统 SEO 工具（Ahrefs / Semrush）" : "Legacy SEO (Ahrefs, Semrush)"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.07]">
+                  {COMPARE_ROWS.map((row) => (
+                    <tr key={row.labelEn} className="transition-colors hover:bg-white/[0.02]">
+                      <td className="px-6 py-4 font-semibold text-white">
+                        {isZh ? row.labelZh : row.labelEn}
+                      </td>
+                      <td className="bg-emerald-400/[0.05] px-6 py-4 font-medium text-emerald-200">
+                        <span className="inline-flex items-center gap-2">
+                          <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />
+                          {isZh ? row.opencmoZh : row.opencmoEn}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-white/65">
+                        <span className="inline-flex items-center gap-2">
+                          <StatusIcon state={row.geoSaasState} />
+                          {isZh ? row.geoSaasZh : row.geoSaasEn}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-white/65">
+                        <span className="inline-flex items-center gap-2">
+                          <StatusIcon state={row.seoToolsState} />
+                          {isZh ? row.seoToolsZh : row.seoToolsEn}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. BLUF FAQ Section (High-trust for buyers AND ideal answer blocks for AI crawlers) */}
+        <section className="bg-[#07111c]">
+          <div className="mx-auto max-w-5xl px-4 py-20 lg:px-8 lg:py-24">
+            <SectionReveal>
+              <div className="text-center">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#86c8bc]">FAQ</p>
+                <h2 className="font-display text-balance mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                  {isZh ? "开始扫描前，你最关心的 4 个问题" : "4 questions teams ask before their first scan"}
+                </h2>
+              </div>
+            </SectionReveal>
+
+            <div className="mt-10 grid gap-4 md:grid-cols-2">
+              {faqs.map((item) => (
+                <article
+                  key={item.q}
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 transition-colors hover:border-white/20"
+                >
+                  <h3 className="text-base font-semibold leading-6 text-white">{item.q}</h3>
+                  <p className="mt-3 text-sm leading-6 text-white/66">{item.a}</p>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Product workflow ----------------------------------------- */}
-        <section className="bg-[#07111c]">
-          <div className="mx-auto max-w-7xl px-4 py-20 lg:px-8 lg:py-24">
-            <SectionReveal>
-              <div className="max-w-3xl">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#86c8bc]">
-                  {t("landing.productSectionEyebrow")}
-                </p>
-                <h2 className="font-display text-balance mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  {t("landing.productSectionTitle")}
-                </h2>
-                <p className="mt-4 text-base leading-7 text-white/66">
-                  {t("landing.productSectionSubtitle")}
-                </p>
-              </div>
-            </SectionReveal>
-
-            <div className="mt-10 grid gap-4 lg:grid-cols-3">
-              {PRODUCT_CARDS.map((item, idx) => {
-                const Icon = item.icon;
-                return (
-                  <SectionReveal key={item.title} delay={idx * 0.05}>
-                    <div className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-white/[0.03] p-6 transition-colors hover:border-white/16 hover:bg-white/[0.05]">
-                      <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${item.accent}`}>
-                        <Icon size={18} />
-                      </div>
-                      <h3 className="mt-5 font-display text-xl font-semibold text-white">{t(item.title)}</h3>
-                      <p className="mt-2.5 flex-1 text-sm leading-6 text-white/64">{t(item.body)}</p>
-                      <Link
-                        to={consoleHref}
-                        className="mt-6 inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-[#f7ecde] transition-colors hover:text-white"
-                      >
-                        {t("landing.workspaceCta")}
-                        <ArrowRight size={14} />
-                      </Link>
-                    </div>
-                  </SectionReveal>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* Final CTA ----------------------------------------------- */}
-        <section className="relative border-t border-white/[0.07] bg-[#06101b]">
+        {/* 6. Final Conversion CTA */}
+        <section className="relative border-t border-white/[0.08] bg-[#06101b]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_0%,rgba(201,111,69,0.14),transparent_75%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_65%_at_50%_0%,rgba(201,111,69,0.16),transparent_75%)]"
           />
           <div className="relative mx-auto max-w-5xl px-4 py-20 text-center lg:px-8 lg:py-24">
             <SectionReveal>
@@ -564,7 +582,7 @@ export function LandingPage() {
                   to={consoleHref}
                   className="inline-flex items-center gap-2 rounded-full bg-[#f7ecde] px-7 py-3.5 text-sm font-semibold text-[#081b2b] shadow-[0_8px_24px_rgba(247,236,222,0.18)] transition-all hover:bg-white"
                 >
-                  {t("landing.workspaceCta")}
+                  {isZh ? "立即免费开启控制台" : "Launch free console"}
                   <ArrowRight size={16} />
                 </Link>
                 <Link
@@ -579,11 +597,12 @@ export function LandingPage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white/65 transition-colors hover:text-white"
                 >
+                  <Github size={15} />
                   {t("landing.heroSecondaryCta")}
-                  <ExternalLink size={14} />
+                  <ExternalLink size={13} />
                 </a>
               </div>
-              <p className="mt-9 text-sm text-white/50">
+              <p className="mt-8 text-sm text-white/50">
                 {t("landing.emailLabel")} ·{" "}
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
