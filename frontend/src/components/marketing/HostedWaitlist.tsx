@@ -14,16 +14,17 @@ type Status = "idle" | "submitting" | "success" | "error";
 
 interface Props {
   variant: "inline" | "page";
+  headingAs?: "h1" | "h2" | "h3";
 }
 
-export function HostedWaitlist({ variant }: Props) {
+export function HostedWaitlist({ variant, headingAs }: Props) {
   const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState<string>("");
 
   const isInline = variant === "inline";
-  const TitleTag = isInline ? "h3" : "h1";
+  const TitleTag = headingAs ?? (isInline ? "h3" : "h1");
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

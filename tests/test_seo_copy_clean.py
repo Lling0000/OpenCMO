@@ -96,3 +96,43 @@ def test_llms_no_dead_routes():
         f"(Mentioning them in a 'do not crawl' note is OK; listing them as "
         f"canonical Primary URLs is not.)"
     )
+
+
+def test_sitemap_covers_all_blog_articles():
+    """Every blog slug declared in frontend/src/content/marketing.ts must be
+    present in sitemap.xml across default, /en, and /zh paths."""
+    marketing_ts = _read(REPO_ROOT / "frontend" / "src" / "content" / "marketing.ts")
+    sitemap_xml = _read(SITEMAP)
+    slugs = re.findall(r'slug:\s*"([^"]+)"', marketing_ts)
+    assert slugs, "Expected BLOG_ARTICLES slugs in marketing.ts"
+    missing = [
+        slug
+        for slug in slugs
+        for prefix in ("", "/en", "/zh")
+        if f"https://www.aidcmo.com{prefix}/blog/{slug}" not in sitemap_xml
+    ]
+    assert not missing, f"sitemap.xml is missing blog article URLs for slugs: {sorted(set(missing))}"
+
+
+def test_ssr_public_routes_no_duplicate_hreflang_and_preserve_translate_yes():
+    """SSR metadata injection must not emit duplicate hreflang tags and must
+    keep translate='yes' on #static-site-copy plus FAQPage JSON-LD on /."""
+    from opencmo.web.app import _apply_public_route_metadata
+
+    base_html = _read(FRONTEND_INDEX)
+    for route in ("", "zh", "en", "blog", "zh/blog", "services", "en/open-source", "sample-audit"):
+        rendered = _apply_public_route_metadata(base_html, route)
+        hreflangs = re.findall(r'rel="alternate"\s+hreflang="([^"]+)"', rendered)
+        assert sorted(hreflangs) == ["en", "x-default", "zh-CN"], (
+            f"Route /{route} emitted unexpected hreflang set: {hreflangs}"
+        )
+        assert '<main id="static-site-copy" translate="yes"' in rendered, (
+            f"Route /{route} dropped translate='yes' on #static-site-copy"
+        )
+
+    zh_home = _apply_public_route_metadata(base_html, "zh")
+    assert '"@type":"FAQPage"' in zh_home
+    assert "豆包" in zh_home
+    en_home = _apply_public_route_metadata(base_html, "en")
+    assert '"@type":"FAQPage"' in en_home
+    assert "Doubao" in en_home

@@ -53,8 +53,12 @@
 - https://www.aidcmo.com/en/blog/visibility-operating-system
 - https://www.aidcmo.com/en/blog/crawler-readable-brand-surface
 - https://www.aidcmo.com/en/blog/inside-opencmo-workspace
+- https://www.aidcmo.com/en/blog/opencmo-vs-mautic-posthog
 - https://www.aidcmo.com/en/blog/who-should-use-opencmo
 - https://www.aidcmo.com/en/blog/first-30-days-with-opencmo
+- https://www.aidcmo.com/zh/blog/opencmo-vs-mautic-posthog
+- https://www.aidcmo.com/zh/blog/who-should-use-opencmo
+- https://www.aidcmo.com/zh/blog/first-30-days-with-opencmo
 - https://www.aidcmo.com/zh/blog/what-is-a-cmo
 - https://www.aidcmo.com/zh/blog/what-is-product-marketing
 - https://www.aidcmo.com/zh/blog/what-is-go-to-market-strategy

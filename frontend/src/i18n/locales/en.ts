@@ -2172,10 +2172,10 @@ export const en = {
   "projectHeader.statusNeedsReviewCount": "Needs review ({{count}})",
 
   // Clickable 4-Card KPI Score Panel
-  "score.geoEmptyCta": "Probe Doubao & 7 AI →",
-  "score.seoEmptyCta": "Check site health →",
-  "score.serpEmptyCta": "Add search terms →",
-  "score.communityEmptyCta": "Scan discussions →",
+  "score.geoEmptyCta": "Probe Doubao & 7 AI",
+  "score.seoEmptyCta": "Check site health",
+  "score.serpEmptyCta": "Add search terms",
+  "score.communityEmptyCta": "Scan discussions",
   "score.serpTop10Detail": "{{top10}} in Top 10 · {{total}} tracked",
   "score.serpTrackedOnly": "{{count}} tracked · waiting for rank check",
   "score.communityHitsDetail": "Tracked discussions & brand signals",

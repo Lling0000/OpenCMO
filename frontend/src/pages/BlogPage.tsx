@@ -80,7 +80,7 @@ export function BlogPage() {
             className="pointer-events-none absolute inset-0 bg-hero-grid [mask-image:radial-gradient(ellipse_75%_60%_at_50%_15%,#000_25%,transparent_86%)]"
           />
 
-          <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 lg:grid-cols-[minmax(0,0.88fr)_minmax(420px,1.12fr)] lg:items-center lg:px-8 lg:py-20">
+          <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 lg:grid-cols-[minmax(0,0.88fr)_minmax(420px,1.12fr)] lg:items-start lg:px-8 lg:py-20">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}

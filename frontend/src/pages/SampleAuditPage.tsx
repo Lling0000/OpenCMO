@@ -19,15 +19,19 @@ const SAMPLE_PROJECT: Project = {
   category: "Open-source feature flagging for developers",
 };
 
+const SAMPLE_NOW_MS = Date.now();
+const sampleIsoAgo = (minutesAgo: number) =>
+  new Date(SAMPLE_NOW_MS - minutesAgo * 60 * 1000).toISOString();
+
 const SAMPLE_LATEST: LatestScans = {
-  seo: { scanned_at: "2026-04-13T09:30:00Z", score: 0.58 },
-  geo: { scanned_at: "2026-04-13T09:34:00Z", score: 42 },
-  community: { scanned_at: "2026-04-13T09:36:00Z", total_hits: 18 },
+  seo: { scanned_at: sampleIsoAgo(22), score: 0.58 },
+  geo: { scanned_at: sampleIsoAgo(18), score: 42 },
+  community: { scanned_at: sampleIsoAgo(15), total_hits: 18 },
   serp: [
-    { keyword: "open-source feature flags", position: 11, checked_at: "2026-04-13T09:32:00Z" },
-    { keyword: "self-hosted feature flags", position: 14, checked_at: "2026-04-13T09:32:00Z" },
-    { keyword: "flagsmith alternative", position: 9, checked_at: "2026-04-13T09:32:00Z" },
-    { keyword: "feature flags for Kubernetes", position: 17, checked_at: "2026-04-13T09:32:00Z" },
+    { keyword: "open-source feature flags", position: 11, checked_at: sampleIsoAgo(20) },
+    { keyword: "self-hosted feature flags", position: 14, checked_at: sampleIsoAgo(20) },
+    { keyword: "flagsmith alternative", position: 9, checked_at: sampleIsoAgo(20) },
+    { keyword: "feature flags for Kubernetes", position: 17, checked_at: sampleIsoAgo(20) },
   ],
 };
 
@@ -35,8 +39,8 @@ const SAMPLE_MONITORING: MonitoringSummary = {
   run_id: 118,
   status: "completed",
   summary: "Sample audit generated from a seeded full-monitoring run.",
-  created_at: "2026-04-13T09:28:00Z",
-  completed_at: "2026-04-13T09:39:00Z",
+  created_at: sampleIsoAgo(24),
+  completed_at: sampleIsoAgo(12),
   findings_count: 7,
   recommendations_count: 5,
 };
@@ -248,7 +252,9 @@ function SampleAuditCard({
 }
 
 export function SampleAuditPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale === "zh";
+  const labelColon = isZh ? "：" : ": ";
   const seoLocale = usePublicSeoLocale();
   const sampleAuditPath = getSampleAuditPath(seoLocale);
   const sampleActions: NextAction[] = SAMPLE_ACTIONS.map(({ titleKey, descriptionKey, ...action }) => ({
@@ -362,7 +368,7 @@ export function SampleAuditPage() {
                 <span className="font-mono text-xs text-white/60">aidcmo.com/projects/fluxkv-sample</span>
               </div>
               <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-                Sample Console Snapshot
+                {isZh ? "控制台示例快照" : "Sample Console Snapshot"}
               </span>
             </div>
 
@@ -461,10 +467,10 @@ export function SampleAuditPage() {
                   </span>
                 </div>
                 <div className="mt-4 space-y-3 text-sm leading-6 text-white/70">
-                  <p><span className="font-semibold text-white">{t("sampleAudit.competitorFocusLabel")}：</span>{t(item.focusKey as never)}</p>
-                  <p><span className="font-semibold text-white">{t("sampleAudit.competitorRiskLabel")}：</span>{t(item.riskKey as never)}</p>
+                  <p><span className="font-semibold text-white">{t("sampleAudit.competitorFocusLabel")}{labelColon}</span>{t(item.focusKey as never)}</p>
+                  <p><span className="font-semibold text-white">{t("sampleAudit.competitorRiskLabel")}{labelColon}</span>{t(item.riskKey as never)}</p>
                   <p className="rounded-xl border border-[#86c8bc]/20 bg-[#86c8bc]/[0.06] px-3.5 py-2.5 text-emerald-100">
-                    <span className="font-semibold text-[#86c8bc]">{t("sampleAudit.competitorOpeningLabel")}：</span>
+                    <span className="font-semibold text-[#86c8bc]">{t("sampleAudit.competitorOpeningLabel")}{labelColon}</span>
                     {t(item.openingKey as never)}
                   </p>
                 </div>

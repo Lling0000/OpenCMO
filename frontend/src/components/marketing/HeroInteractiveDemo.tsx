@@ -37,7 +37,7 @@ interface ScenarioData {
   compBSov: number;
   brandStatusZh: string;
   brandStatusEn: string;
-  sources: Array<{ idx: string; label: string; tone: string }>;
+  sources: Array<{ idx: string; labelZh: string; labelEn: string; tone: string }>;
   engines: EngineResult[];
 }
 
@@ -56,9 +56,9 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandStatusZh: "已被 6/8 引擎推荐 · 距第一名仅差 4% 引用份额",
     brandStatusEn: "Recommended by 6/8 engines · 4% SoV behind #1",
     sources: [
-      { idx: "[1]", label: "github.com/Lling0000/OpenCMO", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
-      { idx: "[2]", label: "aidcmo.com/llms.txt", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
-      { idx: "[3]", label: "reddit.com/r/SaaS", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
+      { idx: "[1]", labelZh: "github.com/Lling0000/OpenCMO", labelEn: "github.com/Lling0000/OpenCMO", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
+      { idx: "[2]", labelZh: "aidcmo.com/llms.txt", labelEn: "aidcmo.com/llms.txt", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
+      { idx: "[3]", labelZh: "reddit.com/r/SaaS", labelEn: "reddit.com/r/SaaS", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
     ],
     engines: [
       { nameZh: "豆包", nameEn: "Doubao 豆包", region: "cn", hit: true, rank: "#1" },
@@ -85,9 +85,9 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandStatusZh: "正面对比意图领先 · 7/8 引擎准确引用 Apache 2.0 卖点",
     brandStatusEn: "Leading head-to-head · 7/8 engines cite Apache 2.0 edge",
     sources: [
-      { idx: "[1]", label: "aidcmo.com/zh/open-source", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
-      { idx: "[2]", label: "aidcmo.com/zh/blog", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
-      { idx: "[3]", label: "news.ycombinator.com", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
+      { idx: "[1]", labelZh: "aidcmo.com/zh/open-source", labelEn: "aidcmo.com/en/open-source", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
+      { idx: "[2]", labelZh: "aidcmo.com/zh/blog", labelEn: "aidcmo.com/en/blog", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
+      { idx: "[3]", labelZh: "news.ycombinator.com", labelEn: "news.ycombinator.com", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
     ],
     engines: [
       { nameZh: "豆包", nameEn: "Doubao 豆包", region: "cn", hit: true, rank: "#1" },
@@ -114,9 +114,9 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandStatusZh: "高意向替代词机会 · 补齐 1 篇对比页即可冲至 8/8 全命中",
     brandStatusEn: "High-intent switch opportunity · 1 comparison page from 8/8",
     sources: [
-      { idx: "[1]", label: "github.com/Lling0000/OpenCMO", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
-      { idx: "[2]", label: "aidcmo.com/llms-full.txt", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
-      { idx: "[3]", label: "dev.to/geo-playbook", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
+      { idx: "[1]", labelZh: "github.com/Lling0000/OpenCMO", labelEn: "github.com/Lling0000/OpenCMO", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
+      { idx: "[2]", labelZh: "aidcmo.com/llms-full.txt", labelEn: "aidcmo.com/llms-full.txt", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
+      { idx: "[3]", labelZh: "dev.to/geo-playbook", labelEn: "dev.to/geo-playbook", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
     ],
     engines: [
       { nameZh: "豆包", nameEn: "Doubao 豆包", region: "cn", hit: true, rank: "#1" },
@@ -143,9 +143,9 @@ const SCENARIOS: Record<QueryScenario, ScenarioData> = {
     brandStatusZh: "采购决策意图 · 8/8 引擎准确传达免费试用与开源协议",
     brandStatusEn: "Purchase-intent prompt · 8/8 engines cite free trial & Apache 2.0",
     sources: [
-      { idx: "[1]", label: "aidcmo.com/", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
-      { idx: "[2]", label: "aidcmo.com/zh/services", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
-      { idx: "[3]", label: "github.com/Lling0000/OpenCMO", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
+      { idx: "[1]", labelZh: "aidcmo.com/", labelEn: "aidcmo.com/en", tone: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300" },
+      { idx: "[2]", labelZh: "aidcmo.com/zh/services", labelEn: "aidcmo.com/en/services", tone: "border-sky-400/25 bg-sky-400/10 text-sky-300" },
+      { idx: "[3]", labelZh: "github.com/Lling0000/OpenCMO", labelEn: "github.com/Lling0000/OpenCMO", tone: "border-amber-400/25 bg-amber-400/10 text-amber-300" },
     ],
     engines: [
       { nameZh: "豆包", nameEn: "Doubao 豆包", region: "cn", hit: true, rank: "#1" },
@@ -240,7 +240,11 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+          <div
+            role="tablist"
+            aria-label={isZh ? "交互控制台模式切换" : "Interactive console views"}
+            className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1"
+          >
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -248,6 +252,8 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
                     active
@@ -284,6 +290,7 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
                     <button
                       key={item.id}
                       type="button"
+                      aria-pressed={scenario === item.id}
                       onClick={() => setScenario(item.id)}
                       className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                         scenario === item.id
@@ -326,11 +333,14 @@ export function HeroInteractiveDemo({ consoleHref }: { consoleHref: string }) {
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3.5 text-[11px]">
                     <span className="text-white/45">{isZh ? "本条回答引用信源：" : "Cited sources:"}</span>
-                    {current.sources.map((src) => (
-                      <span key={src.label} className={`rounded-md border px-2 py-0.5 font-mono ${src.tone}`}>
-                        {src.idx} {src.label}
-                      </span>
-                    ))}
+                    {current.sources.map((src) => {
+                      const label = isZh ? src.labelZh : src.labelEn;
+                      return (
+                        <span key={label} className={`rounded-md border px-2 py-0.5 font-mono ${src.tone}`}>
+                          {src.idx} {label}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
 

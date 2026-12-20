@@ -130,7 +130,7 @@ _HOME_STATIC_SITE_COPY_BY_LOCALE = {
 
 _BLOG_STATIC_SITE_COPY_BY_LOCALE = {
     "en": """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
     <p>OpenCMO Blog</p>
     <h1>A public field guide to what OpenCMO is, how it fits the stack, and how teams should use it</h1>
@@ -143,6 +143,7 @@ _BLOG_STATIC_SITE_COPY_BY_LOCALE = {
   <section>
     <h2>Start with these notes</h2>
     <ul>
+      <li><a href="https://www.aidcmo.com/en/blog/geo-ai-search-playbook-2026">2026 GEO Playbook: How to Get Cited by Doubao, DeepSeek, and ChatGPT</a></li>
       <li><a href="https://www.aidcmo.com/en/blog/opencmo-vs-mautic-posthog">OpenCMO vs Mautic and PostHog: which visibility problem each tool actually solves</a></li>
       <li><a href="https://www.aidcmo.com/en/blog/who-should-use-opencmo">Who should use OpenCMO, and when it starts paying for itself</a></li>
       <li><a href="https://www.aidcmo.com/en/blog/first-30-days-with-opencmo">Your first 30 days with OpenCMO: a practical rollout plan</a></li>
@@ -162,7 +163,7 @@ _BLOG_STATIC_SITE_COPY_BY_LOCALE = {
 </main>
 """.strip(),
     "zh": """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
     <p>OpenCMO Blog</p>
     <h1>一组公开文章：解释 OpenCMO 是什么、适合谁，以及它和相邻工具的边界</h1>
@@ -174,6 +175,7 @@ _BLOG_STATIC_SITE_COPY_BY_LOCALE = {
   <section>
     <h2>先从这些文章开始</h2>
     <ul>
+      <li><a href="https://www.aidcmo.com/zh/blog/geo-ai-search-playbook-2026">2026 GEO 实战指南：如何让豆包、DeepSeek 与 ChatGPT 主动推荐你的产品</a></li>
       <li><a href="https://www.aidcmo.com/zh/blog/opencmo-vs-mautic-posthog">OpenCMO vs Mautic vs PostHog：它们分别解决哪一层可见度问题</a></li>
       <li><a href="https://www.aidcmo.com/zh/blog/who-should-use-opencmo">谁应该用 OpenCMO，以及它从什么时候开始值得</a></li>
       <li><a href="https://www.aidcmo.com/zh/blog/first-30-days-with-opencmo">前 30 天怎么用 OpenCMO：一份可执行的上手路线</a></li>
@@ -535,7 +537,7 @@ def _render_blog_article_static_site_copy(article: dict[str, object], locale: st
     thesis_title = "Core thesis" if localized == "en" else "核心观点"
     canonical_title = "Canonical article URL" if localized == "en" else "规范文章地址"
     return f"""
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <article>
     <header>
       <p>OpenCMO Blog</p>
@@ -556,7 +558,7 @@ def _render_blog_article_static_site_copy(article: dict[str, object], locale: st
 
 _SAMPLE_AUDIT_STATIC_SITE_COPY_BY_LOCALE = {
     "en": """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
     <p>OpenCMO Sample Audit</p>
     <h1>A public walkthrough of how OpenCMO turns visibility signals into next actions</h1>
@@ -584,7 +586,7 @@ _SAMPLE_AUDIT_STATIC_SITE_COPY_BY_LOCALE = {
 </main>
 """.strip(),
     "zh": """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
     <p>OpenCMO 示例审计</p>
     <h1>面向开源开发者产品的一份真实感 OpenCMO 审计</h1>
@@ -733,7 +735,7 @@ def _render_service_static_site_copy(route: str, page: dict[str, object], locale
     section_title = "What this page covers" if localized == "en" else "这个页面包含什么"
     canonical_title = "Canonical URL" if localized == "en" else "规范页面地址"
     return f"""
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <article>
     <header>
       <p>aidCMO</p>
@@ -825,8 +827,90 @@ def _build_home_json_ld(locale: str | None = None) -> str:
                         "@type": "Offer",
                         "price": "0",
                         "priceCurrency": "USD",
+                        "description": (
+                            "Free trial hosted workspace and Apache 2.0 open-source self-hosting"
+                            if localized == "en"
+                            else "免邀请码免费试用托管控制台，以及 Apache 2.0 永久免费开源自部署"
+                        ),
                     },
                     "publisher": {"@id": "https://www.aidcmo.com/#organization"},
+                },
+                {
+                    "@type": "FAQPage",
+                    "@id": "https://www.aidcmo.com/#faq",
+                    "mainEntity": (
+                        [
+                            {
+                                "@type": "Question",
+                                "name": "Is OpenCMO open-source and self-hostable with BYOK?",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": (
+                                        "Yes. OpenCMO is Apache 2.0 open-source on GitHub (Lling0000/OpenCMO). "
+                                        "You can self-host with your own Doubao, DeepSeek, Qwen, Kimi, OpenAI, "
+                                        "Google Gemini, or Claude keys, or launch an instant free trial at aidcmo.com."
+                                    ),
+                                },
+                            },
+                            {
+                                "@type": "Question",
+                                "name": "Which AI search engines does OpenCMO track for GEO?",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": (
+                                        "OpenCMO tracks 8 major AI search engines across China and global markets: "
+                                        "Doubao, DeepSeek, Qwen, Kimi, ChatGPT, Google Gemini, Claude, and Perplexity."
+                                    ),
+                                },
+                            },
+                            {
+                                "@type": "Question",
+                                "name": "Do outbound community replies require human approval?",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": (
+                                        "Yes. All drafted community replies and content assets route through "
+                                        "Review & Publish with source evidence attached before anything goes live."
+                                    ),
+                                },
+                            },
+                        ]
+                        if localized == "en"
+                        else [
+                            {
+                                "@type": "Question",
+                                "name": "OpenCMO 是开源的吗？可以自部署吗？",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": (
+                                        "是的。OpenCMO 采用 Apache 2.0 开源许可（GitHub: Lling0000/OpenCMO），"
+                                        "支持使用自己的模型与搜索密钥（BYOK）私有部署，也可以直接在 aidcmo.com 免邀请码免费试用。"
+                                    ),
+                                },
+                            },
+                            {
+                                "@type": "Question",
+                                "name": "OpenCMO 支持监测哪些国内外 AI 搜索引擎？",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": (
+                                        "覆盖国内 4 大 AI（豆包、DeepSeek、通义千问、Kimi）与海外 4 大 AI"
+                                        "（ChatGPT、谷歌 Gemini、Claude、Perplexity）共 8 大搜索引擎，按 5 阶段买家意图漏斗实测品牌推荐率与 AI 引用份额。"
+                                    ),
+                                },
+                            },
+                            {
+                                "@type": "Question",
+                                "name": "对外发布的评论和内容是否经过人工审核？",
+                                "acceptedAnswer": {
+                                    "@type": "Answer",
+                                    "text": (
+                                        "是的。所有外发社区回复、对比文章草稿与优化建议都会进入 Review & Publish 人工审批队列，并附带原始来源证据。"
+                                    ),
+                                },
+                            },
+                        ]
+                    ),
                 },
             ],
         },
@@ -865,7 +949,7 @@ def _build_sample_audit_json_ld(locale: str | None = None) -> str:
     )
 
 _APP_STATIC_SITE_COPY = """
-<main id="static-site-copy">
+<main id="static-site-copy" translate="yes" class="translate">
   <header>
     <p>OpenCMO Console</p>
     <h1>Private growth console</h1>
@@ -937,11 +1021,19 @@ def _build_alternate_link_tags(path: str) -> str:
 
 
 def _replace_canonical_and_alternates(rendered: str, canonical_url: str, path: str) -> str:
+    # Strip any pre-existing hreflang alternates from index.html so public routes
+    # never emit duplicate/conflicting hreflang link tags.
+    stripped = re.sub(
+        r'\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*/?>',
+        "",
+        rendered,
+        flags=re.IGNORECASE,
+    )
     replacement = f'<link rel="canonical" href="{canonical_url}" />{_build_alternate_link_tags(path)}'
     return re.sub(
         r'<link\s+rel="canonical"\s+href="[^"]*"\s*/?>',
         replacement,
-        rendered,
+        stripped,
         count=1,
         flags=re.IGNORECASE,
     )
@@ -1098,15 +1190,16 @@ def _apply_public_route_metadata(html: str, full_path: str) -> str:
 
     if normalized == "":
         title = (
-            "aidCMO — OpenCMO free trial overseas growth console"
+            "aidCMO — OpenCMO Open-Source SEO & GEO Growth Console"
             if locale_key == "en"
-            else "aidCMO — OpenCMO 免费试用海外增长控制台"
+            else "aidCMO — OpenCMO 开源 SEO 与 GEO AI 搜索增长控制台"
         )
         description = (
-            "OpenCMO gives each trial user an isolated AI CMO growth console for SEO, AI Search, SERP, "
-            "overseas community opportunities, and reviewed growth actions."
+            "OpenCMO is an Apache 2.0 open-source vertical SEO + GEO growth console with instant free trial: "
+            "audit technical SEO, SERP rankings, and brand citations across Doubao, DeepSeek, Qwen, Kimi, "
+            "ChatGPT, Google Gemini, Claude, and Perplexity."
             if locale_key == "en"
-            else "OpenCMO 是可免费试用的 AI CMO 海外增长控制台，每位用户都可以拥有自己的项目界面，扫描 SEO、AI 搜索、SERP 和海外社区机会。"
+            else "OpenCMO 是免邀请码免费试用且 Apache 2.0 开源的垂直 SEO + GEO 增长控制台：输入一个 URL，同步诊断技术 SEO、SERP 排名，以及豆包、DeepSeek、通义千问、Kimi 和 ChatGPT、谷歌 Gemini、Claude、Perplexity 8 大 AI 引擎的品牌引用份额。"
         )
         canonical_url = _public_url("/", route_locale)
         replacements = [

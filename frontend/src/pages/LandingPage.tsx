@@ -410,7 +410,7 @@ export function LandingPage() {
               </span>
             </div>
 
-            <h1 className="font-display text-balance whitespace-pre-line mx-auto mt-6 max-w-4xl text-4xl font-semibold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.9rem]">
+            <h1 className="font-display text-balance whitespace-pre-line mx-auto mt-6 max-w-5xl text-4xl font-semibold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.7rem]">
               {isZh
                 ? "别让 AI 回答里，\n只有你的竞品。"
                 : "Don't let AI answers\nrecommend only your competitors."}

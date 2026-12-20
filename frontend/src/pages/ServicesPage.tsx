@@ -292,7 +292,7 @@ export function ServicesPage() {
                   {t("service.audit.heroCta")}
                 </a>
                 <Link
-                  to="/console"
+                  to="/signup"
                   className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-6 py-3.5 text-sm font-semibold text-white/90 transition-colors hover:border-white/28 hover:bg-white/[0.1] hover:text-white"
                 >
                   {t("service.audit.workspaceCta")}

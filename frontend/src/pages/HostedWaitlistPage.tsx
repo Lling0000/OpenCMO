@@ -34,11 +34,11 @@ export function HostedWaitlistPage() {
             <Sparkles size={13} />
             {isZh ? "个人托管版已开放 · 免邀请码直接注册" : "Personal Hosted Trial Is Live · Zero Invite Code"}
           </div>
-          <h2 className="font-display mt-4 text-2xl font-semibold text-white sm:text-3xl">
+          <h1 className="font-display mt-4 text-3xl font-semibold leading-tight text-white sm:text-4xl">
             {isZh
               ? "不用等待，现在就能免费开启你的 SEO + GEO 控制台。"
               : "No wait needed—launch your personal SEO + GEO console right now."}
-          </h2>
+          </h1>
           <p className="mt-3 text-sm leading-6 text-white/70">
             {isZh
               ? "无需信用卡、无需邀请码，注册即得 14 天免费试用（支持 3 个项目、每日 3 次全渠道扫描，覆盖豆包等 8 大 AI 引擎）。"
@@ -76,7 +76,7 @@ export function HostedWaitlistPage() {
 
         {/* Team / High-Quota Notification Form */}
         <div className="mt-10">
-          <HostedWaitlist variant="page" />
+          <HostedWaitlist variant="page" headingAs="h2" />
         </div>
       </main>
 

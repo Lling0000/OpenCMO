@@ -2150,10 +2150,10 @@ export const zh: Partial<Record<TranslationKey, string>> = {
   "projectHeader.statusNeedsReviewCount": "待复核 ({{count}})",
 
   // Clickable 4-Card KPI Score Panel
-  "score.geoEmptyCta": "去测豆包等 8 大 AI →",
-  "score.seoEmptyCta": "尚未检测 · 查看健康度 →",
-  "score.serpEmptyCta": "尚未追踪 · 添加搜索词 →",
-  "score.communityEmptyCta": "暂无命中 · 扫描社区 →",
+  "score.geoEmptyCta": "去测豆包等 8 大 AI",
+  "score.seoEmptyCta": "尚未检测 · 查看健康度",
+  "score.serpEmptyCta": "尚未追踪 · 添加搜索词",
+  "score.communityEmptyCta": "暂无命中 · 扫描社区",
   "score.serpTop10Detail": "前10名 {{top10}} 个 · 共追踪 {{total}} 个",
   "score.serpTrackedOnly": "已追踪 {{count}} 个 · 等待排名更新",
   "score.communityHitsDetail": "已捕获社区讨论与品牌提及",
