@@ -85,6 +85,7 @@ _HOME_STATIC_SITE_COPY_BY_LOCALE = {
       <li>OpenCMO console: https://www.aidcmo.com/console</li>
       <li>License: Apache 2.0 — https://github.com/Lling0000/OpenCMO/blob/main/LICENSE</li>
       <li>Machine-readable summary: https://www.aidcmo.com/llms.txt</li>
+      <li>Full LLM specification: https://www.aidcmo.com/llms-full.txt</li>
     </ul>
   </section>
   <section>
@@ -98,7 +99,7 @@ _HOME_STATIC_SITE_COPY_BY_LOCALE = {
       <li>Audit example: https://www.aidcmo.com/en/sample-audit</li>
       <li>Open-source project: https://www.aidcmo.com/en/open-source</li>
       <li>OpenCMO console: https://www.aidcmo.com/console</li>
-      <li>Contact: hello@aidcmo.com</li>
+      <li>Contact: 867762462f@gmail.com</li>
     </ul>
   </section>
 </main>
@@ -133,6 +134,7 @@ _HOME_STATIC_SITE_COPY_BY_LOCALE = {
       <li>OpenCMO 增长控制台: https://www.aidcmo.com/console</li>
       <li>许可证: Apache 2.0 — https://github.com/Lling0000/OpenCMO/blob/main/LICENSE</li>
       <li>机器可读摘要: https://www.aidcmo.com/llms.txt</li>
+      <li>完整机器文档: https://www.aidcmo.com/llms-full.txt</li>
     </ul>
   </section>
   <section>
@@ -145,7 +147,7 @@ _HOME_STATIC_SITE_COPY_BY_LOCALE = {
       <li>审计样例: https://www.aidcmo.com/zh/sample-audit</li>
       <li>开源项目: https://www.aidcmo.com/zh/open-source</li>
       <li>OpenCMO 增长控制台: https://www.aidcmo.com/console</li>
-      <li>联系: hello@aidcmo.com</li>
+      <li>联系: 867762462f@gmail.com</li>
     </ul>
   </section>
 </main>
@@ -693,13 +695,13 @@ _SERVICE_PAGE_METADATA_BY_PATH = {
         "heading": "Contact aidCMO",
         "heading_zh": "联系 aidCMO",
         "bullets": [
-            "Email: hello@aidcmo.com",
+            "Email: 867762462f@gmail.com",
             "For private customization, share your deployment target and workflow needs.",
             "For self-host help, mention which deployment target (Docker, bare metal, etc.).",
             "For hosted access, join the hosted waitlist.",
         ],
         "bullets_zh": [
-            "邮箱: hello@aidcmo.com",
+            "邮箱: 867762462f@gmail.com",
             "私有化定制:请提供部署目标和需要适配的工作流。",
             "自部署支持:请告知部署目标(Docker、裸机等)。",
             "hosted 访问:请加入 hosted waitlist。",
@@ -778,38 +780,55 @@ def _build_service_json_ld(route: str, page: dict[str, object], locale: str | No
 
 def _build_home_json_ld(locale: str | None = None) -> str:
     localized = locale or "en"
+    home_url = _public_url("/", locale)
     return json.dumps(
         {
             "@context": "https://schema.org",
-            "@type": "ProfessionalService",
-            "name": "aidCMO",
-            "url": _public_url("/", locale),
-            "image": "https://www.aidcmo.com/logo.png",
-            "description": (
-                "OpenCMO gives each trial user an isolated growth console for search, "
-                "AI, overseas community, and reviewed growth actions."
-                if localized == "en"
-                else "OpenCMO 为每个试用用户提供独立增长控制台，用于搜索、AI、海外社区和可复核增长动作。"
-            ),
-            "serviceType": [
-                "Free trial AI CMO console",
-                "Overseas growth console",
-                "Community growth operations",
-                "SEO audit",
-                "GEO and AI search visibility audit",
+            "@graph": [
+                {
+                    "@type": "Organization",
+                    "@id": "https://www.aidcmo.com/#organization",
+                    "name": "aidCMO",
+                    "alternateName": "OpenCMO",
+                    "url": home_url,
+                    "logo": "https://www.aidcmo.com/logo.png",
+                    "email": "mailto:867762462f@gmail.com",
+                    "sameAs": [
+                        "https://github.com/Lling0000/OpenCMO",
+                    ],
+                },
+                {
+                    "@type": "WebSite",
+                    "@id": "https://www.aidcmo.com/#website",
+                    "name": "aidCMO — OpenCMO SEO & GEO Console",
+                    "url": home_url,
+                    "inLanguage": ["zh-CN", "en"],
+                    "publisher": {"@id": "https://www.aidcmo.com/#organization"},
+                },
+                {
+                    "@type": "SoftwareApplication",
+                    "@id": "https://www.aidcmo.com/#software",
+                    "name": "OpenCMO",
+                    "applicationCategory": "BusinessApplication",
+                    "operatingSystem": "Web, Linux, macOS, Docker",
+                    "url": home_url,
+                    "codeRepository": "https://github.com/Lling0000/OpenCMO",
+                    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+                    "description": (
+                        "Open-source vertical SEO and GEO (Generative Engine Optimization) growth console "
+                        "for auditing Core Web Vitals, AI crawler readiness, SERP rankings, multi-engine AI "
+                        "citations, and community opportunities."
+                        if localized == "en"
+                        else "开源垂直 SEO 与 GEO（生成式引擎优化）增长控制台，覆盖 Core Web Vitals、AI 爬虫可读性、SERP 排名、多引擎 AI 引用份额与社区信源监测。"
+                    ),
+                    "offers": {
+                        "@type": "Offer",
+                        "price": "0",
+                        "priceCurrency": "USD",
+                    },
+                    "publisher": {"@id": "https://www.aidcmo.com/#organization"},
+                },
             ],
-            "areaServed": "International",
-            "sameAs": [
-                "https://github.com/Lling0000/OpenCMO",
-            ],
-            "hasOfferCatalog": {
-                "@type": "OfferCatalog",
-                "name": "OpenCMO console capabilities",
-                "itemListElement": [
-                    {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "AI CMO console"}},
-                    {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Visibility audit console"}},
-                ],
-            },
         },
         separators=(",", ":"),
     )
@@ -862,6 +881,7 @@ _APP_STATIC_SITE_COPY = """
       <li>Homepage: https://www.aidcmo.com/</li>
       <li>Blog: https://www.aidcmo.com/blog</li>
       <li>Machine-readable summary: https://www.aidcmo.com/llms.txt</li>
+      <li>Full LLM specification: https://www.aidcmo.com/llms-full.txt</li>
     </ul>
   </section>
 </main>

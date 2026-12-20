@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>aidCMO — OpenCMO free trial overseas growth console</title>
+    <title>aidCMO — OpenCMO 开源 SEO 与 GEO AI 搜索增长控制台</title>
     <meta
       name="description"
-      content="OpenCMO gives each trial user an isolated AI CMO growth console for SEO, AI Search, SERP, overseas community opportunities, and reviewed growth actions."
+      content="OpenCMO 是可免费试用且 Apache 2.0 开源的垂直 SEO + GEO 增长控制台：输入一个 URL，同步诊断技术 SEO、SERP 排名、ChatGPT/Perplexity/Claude/Gemini/DeepSeek/豆包/Kimi AI 引用份额与海外社区机会。"
     />
     <meta
       name="keywords"
-      content="OpenCMO, AI CMO, SEO audit, GEO audit, AI search visibility, community visibility, open-source growth tools, self-hosted growth console"
+      content="OpenCMO, aidCMO, GEO优化, AI搜索优化, 生成式引擎优化, SEO审计, AI Share of Voice, llms.txt, AI CMO, 开源增长控制台, Generative Engine Optimization"
     />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
     <!--
@@ -22,24 +22,27 @@
       translate="yes" so crawlers and translated previews still see it.
     -->
     <meta name="google" content="notranslate" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#07111c" />
     <link rel="canonical" href="https://www.aidcmo.com/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://www.aidcmo.com/zh" />
+    <link rel="alternate" hreflang="en" href="https://www.aidcmo.com/en" />
+    <link rel="alternate" hreflang="x-default" href="https://www.aidcmo.com/" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="aidCMO" />
-    <meta property="og:title" content="aidCMO — OpenCMO free trial overseas growth console" />
+    <meta property="og:title" content="aidCMO — OpenCMO 开源 SEO 与 GEO AI 搜索增长控制台" />
     <meta
       property="og:description"
-      content="OpenCMO gives each trial user an isolated AI CMO growth console for SEO, AI Search, SERP, overseas community opportunities, and reviewed growth actions."
+      content="输入一个 URL，开启独立 SEO + GEO 增长控制台：覆盖技术 SEO、SERP 黄金突破区、多引擎 AI 搜索可见度与社区信源归因。"
     />
     <meta property="og:url" content="https://www.aidcmo.com/" />
     <meta property="og:image" content="https://www.aidcmo.com/logo.png" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="aidCMO — OpenCMO free trial overseas growth console" />
+    <meta name="twitter:title" content="aidCMO — OpenCMO Open-Source SEO & GEO Growth Console" />
     <meta
       name="twitter:description"
-      content="A free-trial AI CMO console where each user starts from one URL and gets an isolated overseas growth project."
+      content="Enter one URL to audit technical SEO, SERP rankings, multi-engine AI Search visibility (ChatGPT, Perplexity, Claude, Gemini, DeepSeek), and community citations."
     />
     <meta name="twitter:image" content="https://www.aidcmo.com/logo.png" />
 
@@ -64,15 +67,75 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "ProfessionalService",
-        "name": "aidCMO",
-        "url": "https://www.aidcmo.com/",
-        "image": "https://www.aidcmo.com/logo.png",
-        "description": "OpenCMO gives each trial user an isolated growth console for search, AI, overseas community, and reviewed growth actions.",
-        "areaServed": "International",
-        "serviceType": ["Free trial AI CMO console", "Overseas growth console", "Community growth operations", "SEO audit", "GEO and AI search visibility audit"],
-        "sameAs": [
-          "https://github.com/Lling0000/OpenCMO"
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.aidcmo.com/#organization",
+            "name": "aidCMO",
+            "alternateName": "OpenCMO",
+            "url": "https://www.aidcmo.com/",
+            "logo": "https://www.aidcmo.com/logo.png",
+            "email": "mailto:867762462f@gmail.com",
+            "sameAs": [
+              "https://github.com/Lling0000/OpenCMO"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.aidcmo.com/#website",
+            "name": "aidCMO — OpenCMO SEO & GEO Console",
+            "url": "https://www.aidcmo.com/",
+            "inLanguage": ["zh-CN", "en"],
+            "publisher": { "@id": "https://www.aidcmo.com/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://www.aidcmo.com/#software",
+            "name": "OpenCMO",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Linux, macOS, Docker",
+            "url": "https://www.aidcmo.com/",
+            "codeRepository": "https://github.com/Lling0000/OpenCMO",
+            "license": "https://www.apache.org/licenses/LICENSE-2.0",
+            "description": "Open-source vertical SEO and GEO (Generative Engine Optimization) growth console for auditing Core Web Vitals, AI crawler readiness, SERP rankings, multi-engine AI citations, and community opportunities.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "description": "Free trial hosted workspace and Apache 2.0 open-source self-hosting"
+            },
+            "publisher": { "@id": "https://www.aidcmo.com/#organization" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://www.aidcmo.com/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "OpenCMO 是开源的吗？可以自部署吗？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "是的。OpenCMO 采用 Apache 2.0 开源许可（GitHub: Lling0000/OpenCMO），支持使用自己的模型与搜索密钥（BYOK）私有部署，也可以直接在 aidcmo.com 免费试用。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "OpenCMO 如何同时做好技术 SEO 与 GEO（生成式引擎优化）？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "OpenCMO 把 Core Web Vitals 体检、robots.txt AI 爬虫检查、llms.txt 校验、SERP 黄金突破区分析、ChatGPT/Perplexity/Claude/Gemini/DeepSeek/豆包/Kimi 多引擎实测以及 Reddit/HN/X 社区引用归因整合到同一增长工作流中。"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "对外发布的评论和内容是否经过人工审核？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "是的。所有外发社区回复、对比文章草稿与优化建议都会进入 Review & Publish 人工审批队列，并附带原始来源证据。"
+                }
+              }
+            ]
+          }
         ]
       }
     </script>
@@ -80,37 +143,33 @@
   <body class="bg-zinc-50 text-zinc-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900 notranslate" translate="no">
     <main id="static-site-copy" translate="yes" class="translate">
       <header>
-        <p>aidCMO</p>
-        <h1>OpenCMO free trial: enter one URL and open your own overseas growth console.</h1>
+        <p>aidCMO · OpenCMO</p>
+        <h1>输入一个 URL，掌控技术 SEO 与 AI 搜索（GEO）可见度。</h1>
         <p>
-          Each trial user gets an isolated OpenCMO growth console. Create a project,
-          scan SEO, AI Search, SERP, Reddit, Hacker News, X, and vertical communities,
-          then review comments, content, and page actions from one account.
+          OpenCMO 是一款 Apache 2.0 开源、可免费试用的垂直 SEO 与 GEO 增长控制台。
+          输入产品 URL，即可同步监测 Core Web Vitals、AI 爬虫可读性、SERP 排名，以及
+          ChatGPT Search、Perplexity、Claude、Gemini、DeepSeek、豆包、Kimi 等 AI 引擎的品牌引用份额，
+          并将发现转化为经人工审核的社区回复、内容与页面优化动作。
         </p>
       </header>
       <section>
-        <h2>Free trial growth console</h2>
+        <h2>核心垂直能力（SEO + GEO）</h2>
         <ul>
-          <li>Signup creates a personal account and isolated project surface.</li>
-          <li>Start from one URL and build a project context for the product.</li>
-          <li>Usage limits protect scanning, reports, and AI action costs during trial.</li>
+          <li>多引擎 GEO 可见度实验室：按 TOFU / MOFU / VS 竞品 / Alternative / BOFU 漏斗测试品牌推荐率与 AI 引用份额（AI SoV）。</li>
+          <li>技术 SEO 与 AI 爬虫体检：一站检查 LCP/CLS/INP、HSTS/CSP、robots.txt AI Bot 策略、llms.txt 与 Schema.org 实体图谱。</li>
+          <li>SERP 黄金突破区（#4–#20）与社区信源归因：追踪 Reddit、Hacker News、GitHub、X 等高权重引用来源，人工复核后执行。</li>
         </ul>
       </section>
       <section>
-        <h2>OpenCMO — AI CMO growth console</h2>
-        <p>
-          The console connects monitoring, approvals, comments, content actions,
-          reports, and follow-up decisions while keeping each user's projects private.
-        </p>
+        <h2>关键公开入口与机器可读文件</h2>
         <ul>
-          <li>Homepage: https://www.aidcmo.com/</li>
-          <li>OpenCMO console: https://www.aidcmo.com/console</li>
-          <li>Product overview: https://www.aidcmo.com/en/services</li>
-          <li>Open-source project: https://www.aidcmo.com/en/open-source</li>
-          <li>Blog: https://www.aidcmo.com/blog</li>
-          <li>GitHub repository: https://github.com/Lling0000/OpenCMO</li>
-          <li>Sitemap: https://www.aidcmo.com/sitemap.xml</li>
-          <li>Machine-readable summary: https://www.aidcmo.com/llms.txt</li>
+          <li>中文首页: https://www.aidcmo.com/zh</li>
+          <li>English homepage: https://www.aidcmo.com/en</li>
+          <li>开源仓库 (Apache 2.0): https://github.com/Lling0000/OpenCMO</li>
+          <li>机器可读摘要 (llms.txt): https://www.aidcmo.com/llms.txt</li>
+          <li>完整机器文档 (llms-full.txt): https://www.aidcmo.com/llms-full.txt</li>
+          <li>站点地图: https://www.aidcmo.com/sitemap.xml</li>
+          <li>联系邮箱: 867762462f@gmail.com</li>
         </ul>
       </section>
     </main>

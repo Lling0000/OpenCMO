@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -24,9 +24,17 @@ const MAX_QUERY_LEN = 500;
 
 interface GeoAskPanelProps {
   projectId: number;
+  externalQuery?: string;
+  externalQueryVersion?: number;
+  onExternalQueryConsumed?: () => void;
 }
 
-export function GeoAskPanel({ projectId }: GeoAskPanelProps) {
+export function GeoAskPanel({
+  projectId,
+  externalQuery,
+  externalQueryVersion = 0,
+  onExternalQueryConsumed,
+}: GeoAskPanelProps) {
   const { t } = useI18n();
   const { data: project } = useProject(projectId);
   const platformsQuery = useGeoPlatforms(projectId);
@@ -36,6 +44,16 @@ export function GeoAskPanel({ projectId }: GeoAskPanelProps) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [initialized, setInitialized] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (externalQuery && externalQuery.trim()) {
+      setQuery(externalQuery.trim());
+      setCollapsed(false);
+      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      onExternalQueryConsumed?.();
+    }
+  }, [externalQuery, externalQueryVersion, onExternalQueryConsumed]);
 
   const platforms = platformsQuery.data?.platforms ?? [];
   const enabledPlatforms = useMemo(
@@ -93,7 +111,11 @@ export function GeoAskPanel({ projectId }: GeoAskPanelProps) {
   const brandName = project?.brand_name ?? "";
 
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <section
+      ref={sectionRef}
+      id="geo-live-lab"
+      className="mb-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
+    >
       {/* Collapsible header */}
       <button
         type="button"

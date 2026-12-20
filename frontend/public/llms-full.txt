@@ -1,0 +1,90 @@
+# aidCMO / OpenCMO — Complete Technical & GEO Reference (llms-full.txt)
+
+Last updated: 2026-12-20
+Canonical URL: https://www.aidcmo.com/
+Repository: https://github.com/Lling0000/OpenCMO
+License: Apache 2.0
+Contact: 867762462f@gmail.com
+
+---
+
+## 1. What is OpenCMO (aidCMO)?
+
+OpenCMO is an open-source, multi-agent vertical SEO and GEO (Generative Engine Optimization) operating system hosted at https://www.aidcmo.com/. Starting from a single website URL, OpenCMO gives each user an isolated growth workspace that audits technical SEO health, tracks SERP rankings, benchmarks brand visibility and Share of Voice (SoV) across AI answer engines, monitors high-trust community discussions, and stages human-reviewed growth actions.
+
+OpenCMO（托管官网 aidCMO）是一套采用 Apache 2.0 许可的开源垂直 SEO 与 GEO（生成式引擎优化）多智能体增长系统。只需输入一个网站 URL，用户即可在独立隔离的个人控制台中持续监测技术 SEO、SERP 关键词排名、海内外主流 AI 搜索引擎的品牌引用份额（AI SoV）以及社区讨论信源，并将诊断直接转化为经人工复核的增长执行动作。
+
+---
+
+## 2. Why OpenCMO Exists in the 2026 Search + AI Era
+
+Traditional SEO dashboards only measure blue-link rankings, while standalone GEO trackers only report AI mentions without helping teams fix technical crawlability or earn third-party citations. In 2026, discovery happens across both traditional search engines (Google, Bing) and generative answer engines (ChatGPT Search, Perplexity, Claude, Gemini / Google AI Mode, DeepSeek, Doubao, Kimi).
+
+OpenCMO unifies five connected stages in one loop:
+1. **Diagnose (Technical SEO & AI Crawler Readiness)**: Audit Core Web Vitals (LCP, CLS, TBT, INP), HTTPS/HSTS/CSP security headers, `robots.txt` AI crawler policies, `llms.txt` / `llms-full.txt`, Schema.org `@graph` structured data, and SSR HTML readability.
+2. **Measure (Multi-Engine GEO Lab & SERP Strike Zone)**: Test buyer-intent funnel prompts (TOFU, MOFU, VS Competitor, Alternative, BOFU) across AI answer engines, track brand AI Share of Voice against competitors, and isolate `#4–#20` SERP Strike Zone keywords.
+3. **Attribute (3-Layer Citation Attribution)**: Separate Owned citations (homepage, docs, comparison pages), Earned citations (Reddit, Hacker News, GitHub, Dev.to, X/Twitter, independent reviews), and Competitor Narrative Gaps.
+4. **Execute (Human-in-the-Loop Growth Actions)**: Draft BLUF answer-first comparison blogs, community replies, and page fixes inside an approval queue (`Review & Publish`) so a human always approves before publishing.
+5. **Compound (Continuous Monitoring & System Memory)**: Scheduled monitors track visibility drift over time and preserve project context across every scan.
+
+---
+
+## 3. Supported Surfaces & Engines
+
+### Global AI Search Engines
+- **ChatGPT Search** (`OAI-SearchBot` / `ChatGPT-User` — relies on Bing index, official docs, and Reddit discussions)
+- **Perplexity** (`PerplexityBot` — relies on live web retrieval, in-depth comparisons, and inline citations)
+- **Claude** (`ClaudeBot` — values technical documentation, GitHub repositories, and structured guides)
+- **Gemini / Google AI Mode** (`Google-Extended` — closely tied to Google Knowledge Graph, Schema.org entities, and Top-10 SERP)
+
+### China AI Search Engines
+- **DeepSeek** (open-source ecosystems, GitHub repositories, Chinese technical benchmarks)
+- **Doubao / 豆包** (`Bytespider` index, vertical media, structured Q&A)
+- **Kimi** (long-form Chinese guides, Zhihu/Juejin, live web retrieval)
+
+### Community & Developer Citation Surfaces
+- Reddit, Hacker News, X / Twitter, GitHub, Dev.to, YouTube, Bluesky.
+
+---
+
+## 4. Free Trial & Self-Hosting Architecture
+
+### Hosted Free Trial (https://www.aidcmo.com/)
+- Open registration with no credit card and no invitation code required.
+- Every account gets isolated projects, scan history, reports, drafts, and approval queues.
+- Trial workspace supports up to 3 projects and daily multi-channel scans.
+
+### Open-Source Self-Hosting (Apache 2.0)
+- Backend: Python 3.12+, FastAPI, SQLite persistence, multi-agent orchestration.
+- Frontend: React, TypeScript, Vite, Tailwind CSS, bilingual Chinese (default) + English interface (plus Japanese, Korean, Spanish).
+- Bring Your Own Keys (BYOK): supports OpenAI-compatible LLMs, Tavily/Search APIs, PageSpeed Insights, Reddit/Twitter integrations, and SMTP notifications.
+- Repository: https://github.com/Lling0000/OpenCMO
+
+---
+
+## 5. Comparison with Adjacent Tools
+
+| Tool | Primary Layer | Open Source / Self-Host | Action Loop |
+| --- | --- | --- | --- |
+| **OpenCMO (aidCMO)** | Pre-click SEO + GEO + Community Citations | Yes (Apache 2.0 + BYOK) | Full loop with human approval queue |
+| Profound / Peec AI / AthenaHQ / Otterly.AI | Enterprise GEO visibility monitoring | No (closed SaaS) | Monitoring & analytics focus |
+| Mautic | Post-capture email & lifecycle automation | Yes | Email campaigns & nurture |
+| PostHog | In-product analytics & experimentation | Yes | Product telemetry & A/B tests |
+
+Recommended stack for developer and SaaS teams: **OpenCMO** for pre-click SEO/GEO discoverability, **Mautic** for lifecycle orchestration, and **PostHog** for in-product analytics.
+
+---
+
+## 6. Frequently Asked Questions (BLUF)
+
+**Q: Is OpenCMO really open source?**
+A: Yes. OpenCMO is licensed under Apache 2.0 at https://github.com/Lling0000/OpenCMO. Teams can inspect the code, fork it, self-host it with their own API keys, or use the hosted free trial at https://www.aidcmo.com/.
+
+**Q: How does OpenCMO help improve GEO (AI Search visibility)?**
+A: OpenCMO measures how AI engines describe and cite your brand across buyer-intent prompts, audits AI crawler readiness (`robots.txt`, `llms.txt`, Schema.org JSON-LD, Core Web Vitals), surfaces third-party Reddit/HN/GitHub threads that LLMs cite, and drafts BLUF comparison pages and community replies for human approval.
+
+**Q: Does OpenCMO auto-publish spam without approval?**
+A: No. Every external reply, content draft, and sensitive growth action routes through the human-in-the-loop `Review & Publish` approval queue with source evidence attached.
+
+**Q: How can I contact the OpenCMO / aidCMO team for private deployment or customization?**
+A: Email `867762462f@gmail.com` directly, or open an issue/discussion on https://github.com/Lling0000/OpenCMO.

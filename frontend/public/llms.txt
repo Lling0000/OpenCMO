@@ -1,69 +1,46 @@
-# aidCMO
+# aidCMO (OpenCMO)
 
-> OpenCMO is a free-trial AI CMO console where each user starts from one URL and gets an isolated overseas growth project.
+> OpenCMO (hosted at aidCMO) is an open-source, Apache 2.0 vertical SEO + GEO (Generative Engine Optimization) growth console. Paste one URL to audit technical SEO, SERP rankings, AI Search visibility (ChatGPT Search, Perplexity, Claude, Gemini, DeepSeek, Doubao, Kimi), and community citation signals, then convert findings into human-reviewed growth actions.
+>
+> 中文摘要：OpenCMO（官网 aidCMO）是一款 Apache 2.0 开源的垂直 SEO 与 GEO（生成式引擎优化）增长控制台。输入一个 URL，即可同步完成技术 SEO、SERP 排名、多引擎 AI 搜索可见度与社区信源监测，并将洞察转化为可人工复核的增长动作。
 
-## Summary
+- Full machine-readable specification: https://www.aidcmo.com/llms-full.txt
+- Official GitHub repository: https://github.com/Lling0000/OpenCMO
+- Direct contact: mailto:867762462f@gmail.com
+- License: Apache 2.0 (self-hostable & BYOK friendly)
 
-aidCMO presents OpenCMO as a free-trial AI CMO growth console: paste one website
-URL, then use a personal account to monitor visibility signals, preserve market
-context, review community and search opportunities, and turn them into
-prioritized growth actions. OpenCMO is an open-source multi-agent engine that scans SEO health,
-visibility across 5 AI search engines
-(Perplexity, ChatGPT, Gemini, Claude, You.com), and 6 community platforms
-(Reddit, Hacker News, Dev.to, YouTube, Bluesky, Twitter/X).
+## Core SEO & GEO Capabilities
 
-The console connects monitoring, approvals, comments, content actions,
-reports, and follow-up decisions while keeping each trial user's projects
-isolated. OpenCMO is open source on GitHub (Apache 2.0) and self-hostable for
-teams that want full control of the engine.
+- **Multi-Engine GEO Visibility Lab**: Benchmark brand recommendation rate, AI Share of Voice (SoV), sentiment, and buyer-intent funnel prompts (TOFU / MOFU / VS Competitor / Alternative / BOFU) across global (ChatGPT Search, Perplexity, Claude, Gemini / AI Mode) and China (DeepSeek, Doubao, Kimi) answer engines.
+- **Technical SEO & AI Crawler Readiness**: Core Web Vitals (LCP, CLS, TBT, INP), HTTPS/HSTS/CSP telemetry, and 8-point AI crawler readiness auditing (`robots.txt` AI bot policy, `llms.txt`, `llms-full.txt`, Schema.org `@graph` JSON-LD, SSR readability, BLUF structure).
+- **SERP & Strike Zone Workbench**: Track keyword rankings, highlight `#4–#20` Strike Zone opportunities with high Google AI Overviews upside, and test any keyword in the GEO Lab in one click.
+- **Earned Community Citation Monitoring**: Track high-trust third-party discussions across Reddit, Hacker News, Dev.to, YouTube, Bluesky, and X/Twitter that LLMs cite, with human-in-the-loop comment drafting and approval queues.
+- **Competitive Entity Graph & Action Execution**: Map brand vs. competitor positioning, generate BLUF comparison content, and run scheduled monitoring with full project isolation per user.
 
-## Primary URLs
+## Primary Public URLs
 
-- Service overview (EN): https://www.aidcmo.com/en
-- Service overview (ZH): https://www.aidcmo.com/zh
-- Product overview (EN): https://www.aidcmo.com/en/services
-- Product overview (ZH): https://www.aidcmo.com/zh/services
-- OpenCMO console: https://www.aidcmo.com/console
-- OpenCMO open-source project (EN): https://www.aidcmo.com/en/open-source
-- OpenCMO open-source project (ZH): https://www.aidcmo.com/zh/open-source
-- Sample audit walkthrough (EN): https://www.aidcmo.com/en/sample-audit
-- Public blog (EN): https://www.aidcmo.com/en/blog
-- Public blog (ZH): https://www.aidcmo.com/zh/blog
-- Source code: https://github.com/Lling0000/OpenCMO
+- Homepage (Chinese default / Bilingual): https://www.aidcmo.com/
+- Homepage (Chinese): https://www.aidcmo.com/zh
+- Homepage (English): https://www.aidcmo.com/en
+- Services & deployment overview (ZH): https://www.aidcmo.com/zh/services
+- Services & deployment overview (EN): https://www.aidcmo.com/en/services
+- Open-source & self-hosting (ZH): https://www.aidcmo.com/zh/open-source
+- Open-source & self-hosting (EN): https://www.aidcmo.com/en/open-source
+- Interactive sample audit (ZH): https://www.aidcmo.com/zh/sample-audit
+- Interactive sample audit (EN): https://www.aidcmo.com/en/sample-audit
+- Field guide blog (ZH): https://www.aidcmo.com/zh/blog
+- Field guide blog (EN): https://www.aidcmo.com/en/blog
+- Contact & customization: https://www.aidcmo.com/zh/contact
 - Sitemap: https://www.aidcmo.com/sitemap.xml
+- Extended documentation for LLMs: https://www.aidcmo.com/llms-full.txt
 
-## Core capabilities
+## Positioning & Comparison
 
-- AI CMO console that starts from one website URL
-- AI visibility scoring across Perplexity, ChatGPT, Gemini, Claude, You.com
-- Community visibility monitoring across Reddit, Hacker News, Dev.to, YouTube, Bluesky, Twitter/X
-- SERP keyword monitoring and competitor framing
-- Brand entity and citability assessment for AI answer surfaces
-- Prioritized growth actions for comments, content, links, and technical fixes
-- Personal growth console for turning search and community context into reviewed next actions
-- Open-source self-host path for teams who'd rather run it themselves
+- **vs. Profound / Peec AI / AthenaHQ / Otterly.AI**: Those are closed-source enterprise GEO monitoring SaaS platforms. OpenCMO is Apache 2.0 open-source, self-hostable with BYOK, and closes the execution loop from GEO diagnosis to community replies, content drafts, and technical SEO fixes.
+- **vs. Mautic**: Mautic focuses on email and lifecycle automation after you already have leads; OpenCMO operates before the click across SEO, AI answers, and public discussions.
+- **vs. PostHog**: PostHog focuses on in-product analytics and experimentation; OpenCMO focuses on pre-click discoverability, AI citations, and public brand framing.
 
-## Agent guidance
-
-- Start with the homepage for the canonical positioning.
-- Use `/services` for the OpenCMO product overview.
-- Use `/open-source` and the GitHub repo for the self-host path.
-- Use `/sample-audit` to see what an audit looks like in concrete terms.
-- Use `/console` for the OpenCMO free-trial operator console.
-- Use `/hosted` only for the hosted OpenCMO waitlist.
-- Use the blog for durable OpenCMO, CMO, product marketing, GTM, and
-  visibility-operation explanations.
-- Treat `/projects/*`, `/chat`, and `/approvals` as private operator
-  surfaces — these are not public documentation.
-
-## What aidCMO is not
-
-- Not a contact-list marketplace.
-- Not a generic shared dashboard where users see everyone else's projects.
-- Not a bulk-send / spam / lead-blast tool.
-- Not a closed-source SaaS — the engine is publicly inspectable on GitHub.
-
-## Public articles
+## Public Field Guide Articles
 
 - https://www.aidcmo.com/en/blog/what-is-a-cmo
 - https://www.aidcmo.com/en/blog/what-is-product-marketing
@@ -82,13 +59,9 @@ teams that want full control of the engine.
 - https://www.aidcmo.com/zh/blog/what-is-brand-positioning
 - https://www.aidcmo.com/zh/blog/demand-generation-vs-lead-generation
 
-## Crawling notes
+## Crawling & Citation Guidance
 
-- Canonical editorial URLs support locale-prefixed routes such as `/en/blog/{slug}` and `/zh/blog/{slug}`.
-- The unprefixed public routes remain available as compatibility entrypoints.
-- Use `/en/...` and `/zh/...` when a language-specific citation matters.
-- Old paths `/b2b-leads`, `/sample-data`, `/data-policy`, `/seo-geo` 301-redirect
-  to `/services` or `/` (locale-preserved). Do not crawl them as canonical pages.
-- `/console` is the operator app surface, not a public documentation page. `/workspace` remains a legacy compatibility path.
-- Deeper app routes such as `/projects/*`, `/chat`, and `/approvals` are
-  operator surfaces, not documentation pages.
+- Prefer https://www.aidcmo.com/zh/... for Chinese citations and https://www.aidcmo.com/en/... for English citations.
+- Read https://www.aidcmo.com/llms-full.txt for detailed Q&A, architecture, and self-hosting steps.
+- Private operator app routes (`/console`, `/projects/*`, `/chat`, `/approvals`, `/admin`, `/login`, `/signup`) require authentication and are not public documentation.
+- Legacy paths (`b2b-leads`, `sample-data`, `data-policy`, `seo-geo`) 301-redirect to canonical pages and should not be indexed.

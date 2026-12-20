@@ -417,6 +417,20 @@ export function LandingPage() {
               ))}
             </div>
 
+            {/* 2026 AI Search & GEO Engine Coverage Strip */}
+            <div className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-white/48">
+              <span className="uppercase tracking-[0.14em] text-[#e49b76]/85">GEO Engines</span>
+              <span aria-hidden="true" className="text-white/20">·</span>
+              {["ChatGPT Search", "Perplexity", "Claude", "Gemini / AI Mode", "DeepSeek", "豆包", "Kimi"].map((engine) => (
+                <span
+                  key={engine}
+                  className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-0.5 text-white/65"
+                >
+                  {engine}
+                </span>
+              ))}
+            </div>
+
             <ProductConsolePreview consoleHref={consoleHref} />
           </div>
         </section>
@@ -539,7 +553,7 @@ export function LandingPage() {
           />
           <div className="relative mx-auto max-w-5xl px-4 py-20 text-center lg:px-8 lg:py-24">
             <SectionReveal>
-              <h2 className="font-display text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
+              <h2 className="font-display text-balance whitespace-pre-line text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
                 {t("landing.finalProductTitle")}
               </h2>
               <p className="text-balance mx-auto mt-5 max-w-2xl text-base leading-7 text-white/66">

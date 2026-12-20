@@ -1,0 +1,149 @@
+name: Deploy to Production (newyork)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy to aidcmo.com
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies & verify build
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc -b --noEmit
+          npm run build
+
+      - name: Configure SSH deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Sync application code & frontend dist to newyork
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          SSH_CMD="ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10"
+          # Stage new backend src & frontend dist safely on remote without touching .env, .venv, or /root/.opencmo/data.db
+          $SSH_CMD "${DEPLOY_USER}@${DEPLOY_HOST}" "rm -rf /tmp/opencmo-deploy-stage && mkdir -p /tmp/opencmo-deploy-stage/src /tmp/opencmo-deploy-stage/dist"
+
+          rsync -az --delete \
+            --exclude='__pycache__/' \
+            --exclude='*.pyc' \
+            --exclude='._*' \
+            -e "$SSH_CMD" \
+            src/ "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/opencmo-deploy-stage/src/"
+
+          rsync -az \
+            -e "$SSH_CMD" \
+            pyproject.toml "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/opencmo-deploy-stage/pyproject.toml"
+
+          rsync -az --delete \
+            --exclude='._*' \
+            -e "$SSH_CMD" \
+            frontend/dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/opencmo-deploy-stage/dist/"
+
+      - name: Atomic swap, restart opencmo, and verify health (with auto-rollback)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s "$GIT_SHA" <<'EOF'
+          set -euo pipefail
+          GIT_SHA="$1"
+          TS=$(date -u +%Y%m%d%H%M%S)
+          BACKUP_DIR="/opt/OpenCMO/.deploy-backups/${TS}"
+
+          echo "==> Backing up current src & frontend/dist to ${BACKUP_DIR}"
+          mkdir -p "${BACKUP_DIR}"
+          cp -a /opt/OpenCMO/src "${BACKUP_DIR}/src"
+          cp -a /opt/OpenCMO/pyproject.toml "${BACKUP_DIR}/pyproject.toml"
+          if [ -d /opt/OpenCMO/frontend/dist ]; then
+            cp -a /opt/OpenCMO/frontend/dist "${BACKUP_DIR}/dist"
+          fi
+
+          # Prune old deploy backups (keep newest 3)
+          ls -1dt /opt/OpenCMO/.deploy-backups/* 2>/dev/null | tail -n +4 | xargs -r rm -rf
+
+          rollback() {
+            echo "!! Health check failed — rolling back to ${BACKUP_DIR}"
+            rm -rf /opt/OpenCMO/src /opt/OpenCMO/frontend/dist
+            cp -a "${BACKUP_DIR}/src" /opt/OpenCMO/src
+            cp -a "${BACKUP_DIR}/pyproject.toml" /opt/OpenCMO/pyproject.toml
+            if [ -d "${BACKUP_DIR}/dist" ]; then
+              cp -a "${BACKUP_DIR}/dist" /opt/OpenCMO/frontend/dist
+            fi
+            systemctl restart opencmo || true
+            exit 1
+          }
+
+          echo "==> Swapping staged backend & frontend"
+          rm -rf /opt/OpenCMO/src.new /opt/OpenCMO/frontend/dist.new
+          mv /tmp/opencmo-deploy-stage/src /opt/OpenCMO/src.new
+          mv /tmp/opencmo-deploy-stage/dist /opt/OpenCMO/frontend/dist.new
+          cp /tmp/opencmo-deploy-stage/pyproject.toml /opt/OpenCMO/pyproject.toml
+          rm -rf /tmp/opencmo-deploy-stage
+
+          rm -rf /opt/OpenCMO/src.old /opt/OpenCMO/frontend/dist.old
+          mv /opt/OpenCMO/src /opt/OpenCMO/src.old
+          mv /opt/OpenCMO/src.new /opt/OpenCMO/src
+          if [ -d /opt/OpenCMO/frontend/dist ]; then
+            mv /opt/OpenCMO/frontend/dist /opt/OpenCMO/frontend/dist.old
+          fi
+          mv /opt/OpenCMO/frontend/dist.new /opt/OpenCMO/frontend/dist
+          rm -rf /opt/OpenCMO/src.old /opt/OpenCMO/frontend/dist.old
+
+          printf '%s\n' "${GIT_SHA}" > /opt/OpenCMO/.deployed_sha
+
+          echo "==> Refreshing editable package metadata (no-deps, preserving venv)"
+          /opt/OpenCMO/.venv/bin/pip install -e /opt/OpenCMO --no-deps -q || true
+
+          echo "==> Restarting opencmo.service"
+          systemctl restart opencmo
+
+          echo "==> Waiting for local health endpoint..."
+          HEALTH_OK=0
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8081/api/v1/health | grep -q '"ok":true'; then
+              HEALTH_OK=1
+              break
+            fi
+            sleep 1.5
+          done
+
+          if [ "$HEALTH_OK" -ne 1 ]; then
+            journalctl -u opencmo -n 40 --no-pager || true
+            rollback
+          fi
+
+          echo "==> Verifying public SEO/GEO endpoints"
+          curl -fsS http://127.0.0.1:8081/robots.txt | grep -q "OAI-SearchBot"
+          curl -fsS http://127.0.0.1:8081/llms.txt | grep -q "Lling0000/OpenCMO"
+          curl -fsS http://127.0.0.1:8081/llms-full.txt | grep -q "Complete Technical & GEO Reference"
+          echo "==> Deploy succeeded for commit ${GIT_SHA}"
+          EOF

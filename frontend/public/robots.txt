@@ -1,10 +1,127 @@
+# aidCMO / OpenCMO — 2026 Search & AI Crawler Policy
+# Machine-readable summaries:
+#   https://www.aidcmo.com/llms.txt
+#   https://www.aidcmo.com/llms-full.txt
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /workspace
+Disallow: /console
+Disallow: /admin
+Disallow: /approvals
+Disallow: /chat
+Disallow: /projects/
+Disallow: /login
+Disallow: /signup
+Disallow: /verify-email
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /workspace
+Disallow: /console
+Disallow: /admin
+Disallow: /approvals
+Disallow: /chat
+Disallow: /projects/
+Disallow: /login
+Disallow: /signup
+Disallow: /verify-email
+
+# AI Search & Answer Engine Retrieval Crawlers (Explicitly Allowed on Public Pages)
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
+User-agent: Bytespider
+Allow: /
+Disallow: /api/
+Disallow: /console
+Disallow: /admin
+Disallow: /projects/
+Disallow: /chat
+Disallow: /approvals
+
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /workspace
 Disallow: /console
+Disallow: /admin
 Disallow: /approvals
 Disallow: /chat
 Disallow: /projects/
+Disallow: /login
+Disallow: /signup
+Disallow: /verify-email
 
 Sitemap: https://www.aidcmo.com/sitemap.xml
