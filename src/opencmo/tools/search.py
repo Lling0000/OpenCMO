@@ -30,8 +30,16 @@ async def web_search(query: str) -> str:
         except Exception:
             logger.warning("Parallel web search failed", exc_info=True)
             return "Parallel web search failed. Please try again later."
+    if provider == "firecrawl":
+        from opencmo.tools.firecrawl_search import firecrawl_search
+
+        try:
+            return await firecrawl_search(query, llm.get_key("FIRECRAWL_API_KEY"))
+        except Exception:
+            logger.warning("Firecrawl web search failed", exc_info=True)
+            return "Firecrawl web search failed. Please try again later."
     if provider != "auto":
-        return "Unknown OPENCMO_SEARCH_PROVIDER. Choose auto, parallel, or none."
+        return "Unknown OPENCMO_SEARCH_PROVIDER. Choose auto, parallel, firecrawl, or none."
 
     payload = {"query": query, "max_results": 5}
     cached = get_cached("web_search", "search", payload)

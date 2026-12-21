@@ -83,6 +83,23 @@ switching providers.
 
 Leave the setting unset or use `auto` to keep the existing Tavily, OpenAI and Google
 scraping fallback chain. Existing Tavily credentials continue to work in `auto` mode.
+
+To use Firecrawl instead, set:
+
+```bash
+OPENCMO_SEARCH_PROVIDER=firecrawl
+```
+
+This sends the agents' `web_search` queries to [Firecrawl](https://firecrawl.dev) Search
+(`POST https://api.firecrawl.dev/v2/search`) and returns source URLs with page content as
+Markdown. Without `FIRECRAWL_API_KEY` it uses the rate-limited Firecrawl keyless tier; with a
+Firecrawl API key, the same key also reaches data providers through
+[Firecrawl Alexandria](https://alexandria.firecrawl.dev), for example
+[SEO/SERP data](https://alexandria.firecrawl.dev/benchmarks/seo-serp) and
+[company enrichment](https://alexandria.firecrawl.dev/benchmarks/company-enrichment).
+Queries are sent to Firecrawl. Requests have a 30-second timeout; failures are returned to the
+agent without switching providers.
+
 Use `none` to disable this agent tool. This setting only controls the agents'
 `web_search` tool; SERP tracking, community scans and page
 crawling retain their own integrations.
