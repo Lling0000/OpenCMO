@@ -58,7 +58,7 @@ These settings are not required for the first scan, but they unlock richer monit
 | Area | Variables | When to configure |
 | --- | --- | --- |
 | GEO platforms | `ANTHROPIC_API_KEY`, `GOOGLE_AI_API_KEY`, `MOONSHOT_API_KEY`, `DASHSCOPE_API_KEY`, `DEEPSEEK_API_KEY`, `ZHIPU_API_KEY`, `DOUBAO_API_KEY` | Add these when you want broader AI-search visibility checks across Claude, Gemini, Kimi, Qwen, DeepSeek, GLM, or Doubao. |
-| Web search and SERP | `TAVILY_API_KEY`, `TAPLINE_API_KEY`, `PAGESPEED_API_KEY` | Add these for stronger search, keyword, crawler, and PageSpeed coverage. |
+| Web search and SERP | `KEENABLE_API_KEY`, `TAVILY_API_KEY`, `TAPLINE_API_KEY`, `PAGESPEED_API_KEY` | Add these for stronger search, keyword, crawler, and PageSpeed coverage. |
 | Consumer AI answers and SERP (cloro) | `CLORO_API_KEY`, `CLORO_COUNTRY` | Add these to check the answers that the ChatGPT, Gemini, Google AI Mode, Bing AI Mode and Meta AI web apps show, and to track Google positions when Tavily is not set. `CLORO_COUNTRY` is an ISO 3166-1 alpha-2 code (default `US`). Get a key at [cloro.com](https://cloro.com?utm_source=opencmo&utm_medium=byok). |
 | Community monitoring | `YOUTUBE_API_KEY`, `TWITTER_BEARER_TOKEN`, `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | Add these when you want richer community discovery beyond unauthenticated sources. |
 | Reports and signup email | `OPENCMO_SMTP_HOST`, `OPENCMO_SMTP_PORT`, `OPENCMO_SMTP_USER`, `OPENCMO_SMTP_PASS`, `OPENCMO_SMTP_FROM`, `OPENCMO_REPORT_EMAIL` | Add these to send weekly reports and email verification codes through SMTP. |
@@ -82,7 +82,8 @@ Requests have a 30-second overall timeout; failures are returned to the agent wi
 switching providers.
 
 Leave the setting unset or use `auto` to keep the existing Tavily, OpenAI and Google
-scraping fallback chain. Existing Tavily credentials continue to work in `auto` mode.
+scraping fallback chain. With `KEENABLE_API_KEY` set, `auto` asks Keenable first and
+moves on to that chain if it returns nothing. Existing Tavily credentials continue to work in `auto` mode.
 Use `none` to disable this agent tool. This setting only controls the agents'
 `web_search` tool; SERP tracking, community scans and page
 crawling retain their own integrations.

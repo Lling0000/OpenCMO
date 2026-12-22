@@ -26,14 +26,19 @@ async def _research_topic_impl(topic: str, keywords: str) -> str:
     competing_articles = []
     data_points = []
 
-    # Step 1: Search for competing content — try Tavily, then Tapline, fall back to httpx
+    # Step 1: Search for competing content — try Keenable, Tavily, then Tapline, fall back to httpx
     search_urls = []
-    search_titles: dict[str, str] = {}  # url -> title from Tavily or Tapline
+    search_titles: dict[str, str] = {}  # url -> title from Keenable, Tavily or Tapline
     try:
+        from opencmo.tools.keenable_helper import keenable_search
         from opencmo.tools.tapline_helper import tapline_search
         from opencmo.tools.tavily_helper import tavily_search
 
-        search_results = await tavily_search(query, max_results=10) or await tapline_search(query, max_results=10)
+        search_results = (
+            await keenable_search(query, max_results=10)
+            or await tavily_search(query, max_results=10)
+            or await tapline_search(query, max_results=10)
+        )
         if search_results:
             for tr in search_results:
                 if tr.url and "google.com" not in tr.url:
@@ -41,7 +46,7 @@ async def _research_topic_impl(topic: str, keywords: str) -> str:
                     if tr.title:
                         search_titles[tr.url] = tr.title
     except Exception as exc:
-        logger.debug("Tavily/Tapline import/search failed, falling back to httpx: %s", exc)
+        logger.debug("Keenable/Tavily/Tapline import/search failed, falling back to httpx: %s", exc)
 
     if not search_urls:
         try:
