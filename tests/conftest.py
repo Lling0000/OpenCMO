@@ -5,6 +5,7 @@ import os
 import pytest
 
 EXTERNAL_PROVIDER_KEYS = (
+    "SEARCHAPI_API_KEY",
     "TAPLINE_API_KEY",
     "OPENCMO_SEARCH_PROVIDER",
     "TAVILY_API_KEY",

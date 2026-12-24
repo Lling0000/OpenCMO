@@ -36,13 +36,18 @@ def _emit(callback: ProgressCallback, stage: str, summary: str) -> None:
 
 
 async def _web_search_direct(query: str) -> str:
-    """Search via Tavily (preferred), Tapline, or crawl4ai Google scrape fallback."""
-    # Try Tavily, then Tapline, for more reliable structured results
+    """Search via Tavily (preferred), Tapline, SearchApi, or crawl4ai Google scrape fallback."""
+    # Try Tavily, then Tapline, then SearchApi, for more reliable structured results
     try:
+        from opencmo.tools.searchapi_helper import searchapi_search
         from opencmo.tools.tapline_helper import tapline_search
         from opencmo.tools.tavily_helper import tavily_search
 
-        search_results = await tavily_search(query, max_results=5) or await tapline_search(query, max_results=5)
+        search_results = (
+            await tavily_search(query, max_results=5)
+            or await tapline_search(query, max_results=5)
+            or await searchapi_search(query, max_results=5)
+        )
         if search_results:
             parts = []
             for tr in search_results:
@@ -50,7 +55,7 @@ async def _web_search_direct(query: str) -> str:
             content = "\n\n".join(parts)
             return content[:4000] if content else ""
     except Exception as exc:
-        logger.debug("Tavily/Tapline search failed, falling back to crawl4ai: %s", exc)
+        logger.debug("Tavily/Tapline/SearchApi search failed, falling back to crawl4ai: %s", exc)
 
     # Fallback: crawl4ai Google scrape
     try:
