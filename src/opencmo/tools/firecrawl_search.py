@@ -27,7 +27,10 @@ async def firecrawl_search(query: str, api_key: str | None = None) -> str:
     async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
         response = await client.post(SEARCH_URL, json=payload, headers=headers)
         response.raise_for_status()
-        data = response.json().get("data") or {}
+        body = response.json()
+    if body.get("success") is False:
+        raise RuntimeError(f"Firecrawl search failed: {body.get('error') or 'success=false'}")
+    data = body.get("data") or {}
 
     web = data.get("web") if isinstance(data, dict) else None
     parts = []

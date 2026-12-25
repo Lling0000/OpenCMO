@@ -11,6 +11,7 @@ from agents.tool_context import ToolContext
 from opencmo import llm
 from opencmo.tools import firecrawl_search as backend
 from opencmo.tools.search import web_search
+from opencmo.tools.tavily_helper import TavilyResult
 
 
 async def invoke(query="market research"):
@@ -43,13 +44,12 @@ def firecrawl_transport(monkeypatch):
         state["requests"].append(request)
         return httpx.Response(state["status"], json=state["payload"])
 
-    real = httpx.AsyncClient
+    class MockClient(httpx.AsyncClient):
+        def __init__(self, *args, **kwargs):
+            kwargs["transport"] = httpx.MockTransport(handler)
+            super().__init__(*args, **kwargs)
 
-    def factory(*args, **kwargs):
-        kwargs["transport"] = httpx.MockTransport(handler)
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(backend.httpx, "AsyncClient", factory)
+    monkeypatch.setattr(backend.httpx, "AsyncClient", MockClient)
     return state
 
 
@@ -80,23 +80,30 @@ async def test_firecrawl_sends_the_key_when_configured(monkeypatch, firecrawl_tr
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("provider", [None, "auto", "parallel"])
-async def test_firecrawl_is_not_called_unless_selected(monkeypatch, firecrawl_transport, provider):
+@pytest.mark.parametrize(("provider", "expected"), [
+    (None, "### Tavily result\nhttps://example.org/tavily\n\nFrom Tavily."),
+    ("auto", "### Tavily result\nhttps://example.org/tavily\n\nFrom Tavily."),
+    ("parallel", "parallel result"),
+])
+async def test_firecrawl_is_not_called_unless_selected(monkeypatch, firecrawl_transport, provider, expected):
     if provider is not None:
         monkeypatch.setenv("OPENCMO_SEARCH_PROVIDER", provider)
+    monkeypatch.delenv("OPENCMO_DEEP_SEARCH_CACHE", raising=False)
 
     async def fake_parallel(query):
         return "parallel result"
 
+    async def fake_tavily(*args, **kwargs):
+        return [TavilyResult(title="Tavily result", url="https://example.org/tavily", snippet="From Tavily.")]
+
+    async def unexpected(*args, **kwargs):
+        raise AssertionError("fallback search should not run")
+
     monkeypatch.setattr("opencmo.tools.parallel_search.parallel_search", fake_parallel)
-    monkeypatch.setattr("opencmo.tools.tavily_helper.tavily_search", lambda *a, **k: _empty())
-    monkeypatch.setattr("opencmo.tools.tapline_helper.tapline_search", lambda *a, **k: _empty())
-    await invoke()
+    monkeypatch.setattr("opencmo.tools.tavily_helper.tavily_search", fake_tavily)
+    monkeypatch.setattr("opencmo.tools.tapline_helper.tapline_search", unexpected)
+    assert await invoke() == expected
     assert firecrawl_transport["requests"] == []
-
-
-async def _empty():
-    return []
 
 
 @pytest.mark.asyncio
@@ -111,3 +118,10 @@ async def test_firecrawl_empty_results(monkeypatch, firecrawl_transport):
     monkeypatch.setenv("OPENCMO_SEARCH_PROVIDER", "firecrawl")
     firecrawl_transport["payload"] = {"success": True, "data": {"web": []}}
     assert await invoke() == "No search results found."
+
+
+@pytest.mark.asyncio
+async def test_firecrawl_success_false_is_a_failure(monkeypatch, firecrawl_transport):
+    monkeypatch.setenv("OPENCMO_SEARCH_PROVIDER", "firecrawl")
+    firecrawl_transport["payload"] = {"success": False, "error": "Search failed", "data": {"web": []}}
+    assert await invoke() == "Firecrawl web search failed. Please try again later."
