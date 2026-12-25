@@ -48,7 +48,10 @@ COPY src/ ./src/
 # playwright is present for crawl4ai's scan fallback paths. The previous
 # Dockerfile installed `[all]` which excludes `browser` — scans then crashed
 # with "BrowserType.launch executable doesn't exist".
-RUN pip install --no-cache-dir -e ".[all,browser]"
+ARG OPENCMO_INSTALL_WEBROUTER=0
+RUN extras=all,browser; \
+    if [ "$OPENCMO_INSTALL_WEBROUTER" = 1 ]; then extras="$extras,webrouter"; fi; \
+    pip install --no-cache-dir -e ".[$extras]"
 
 # Install Chromium + its OS-level deps in one go. `--with-deps` runs apt
 # under the hood to add the missing shared libs (libnss3, libatk-1.0-0, …).
