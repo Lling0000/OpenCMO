@@ -1,4 +1,4 @@
-"""Keenable web search helper, tried first when KEENABLE_API_KEY is set."""
+"""Keenable web search helper, tried first unless the user brought their own Tavily key."""
 
 from __future__ import annotations
 
@@ -19,22 +19,32 @@ class KeenableResult:
 
 
 def keenable_available() -> bool:
-    """Return True if the Keenable API key is configured."""
+    """Return True if Keenable is configured and should be tried before Tavily.
+
+    A Tavily credential sent with the request or saved on the account beats a
+    KEENABLE_API_KEY from a wider scope, such as a shared server's environment.
+    """
     from opencmo import llm
+
+    for scope in (llm.get_request_keys(), llm.get_current_account_settings()):
+        if scope.get("KEENABLE_API_KEY"):
+            return True
+        if scope.get("TAVILY_API_KEY") or scope.get("TAVILY_MCP_TOKEN"):
+            return False
     return bool(llm.get_key("KEENABLE_API_KEY"))
 
 
 async def keenable_search(query: str, *, max_results: int = 5) -> list[KeenableResult] | None:
     """Search the web via Keenable and return structured results.
 
-    Returns None if KEENABLE_API_KEY is not set or the search fails,
-    allowing callers to fall back to their existing logic.
+    Returns None if Keenable is not available (see keenable_available) or the
+    search fails, allowing callers to fall back to their existing logic.
     """
     from opencmo import llm
 
-    api_key = llm.get_key("KEENABLE_API_KEY")
-    if not api_key:
+    if not keenable_available():
         return None
+    api_key = llm.get_key("KEENABLE_API_KEY")
 
     try:
         import httpx
