@@ -3,8 +3,43 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Callable
+from contextlib import asynccontextmanager
 
 from opencmo.storage._db import get_db
+
+
+def normalize_login(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", value) or "--" in value:
+        return ""
+    return value.lower()
+
+
+def _read_list(value, item_type: type) -> list:
+    try:
+        items = json.loads(value)
+    except (ValueError, TypeError, RecursionError):
+        return []
+    return [item for item in items if isinstance(item, item_type)] if isinstance(items, list) else []
+
+
+@asynccontextmanager
+async def _transaction():
+    db = await get_db()
+    try:
+        # Serialize lookup and write even with the legacy case-sensitive unique key.
+        await db.execute("BEGIN IMMEDIATE")
+        yield db
+        await db.commit()
+    except BaseException:
+        await db.rollback()
+        raise
+    finally:
+        await db.close()
 
 
 def _lead_row_to_dict(row) -> dict:
@@ -25,9 +60,9 @@ def _lead_row_to_dict(row) -> dict:
         "following": row[13],
         "public_repos": row[14],
         "created_at_gh": row[15],
-        "top_languages": json.loads(row[16] or "[]"),
+        "top_languages": _read_list(row[16], str),
         "total_stars": row[17],
-        "top_repos": json.loads(row[18] or "[]"),
+        "top_repos": _read_list(row[18], dict),
         "source": row[19],
         "seed_username": row[20],
         "outreach_score": row[21],
@@ -54,97 +89,99 @@ _LEAD_COLUMNS = (
 # ---------------------------------------------------------------------------
 
 
-async def upsert_github_lead(project_id: int, lead_data: dict) -> dict:
-    """Insert or update a GitHub lead by (project_id, login)."""
-    db = await get_db()
-    try:
-        await db.execute(
-            """INSERT INTO github_leads (
-                   project_id, login, github_id, name, bio, company, location,
-                   email, blog, twitter_username, hireable, followers, following,
-                   public_repos, created_at_gh, top_languages, total_stars,
-                   top_repos_json, source, seed_username, outreach_score, enriched,
-                   updated_at
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-               ON CONFLICT(project_id, login) DO UPDATE SET
-                   github_id = COALESCE(excluded.github_id, github_id),
-                   name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
-                   bio = CASE WHEN excluded.bio != '' THEN excluded.bio ELSE bio END,
-                   company = CASE WHEN excluded.company != '' THEN excluded.company ELSE company END,
-                   location = CASE WHEN excluded.location != '' THEN excluded.location ELSE location END,
-                   email = CASE WHEN excluded.email != '' THEN excluded.email ELSE email END,
-                   blog = CASE WHEN excluded.blog != '' THEN excluded.blog ELSE blog END,
-                   twitter_username = CASE WHEN excluded.twitter_username != '' THEN excluded.twitter_username ELSE twitter_username END,
-                   hireable = COALESCE(excluded.hireable, hireable),
-                   followers = excluded.followers,
-                   following = excluded.following,
-                   public_repos = excluded.public_repos,
-                   created_at_gh = CASE WHEN excluded.created_at_gh != '' THEN excluded.created_at_gh ELSE created_at_gh END,
-                   top_languages = CASE WHEN excluded.top_languages != '[]' THEN excluded.top_languages ELSE top_languages END,
-                   total_stars = excluded.total_stars,
-                   top_repos_json = CASE WHEN excluded.top_repos_json != '[]' THEN excluded.top_repos_json ELSE top_repos_json END,
-                   enriched = MAX(enriched, excluded.enriched),
-                   updated_at = datetime('now')
-            """,
-            (
-                project_id,
-                lead_data.get("login", ""),
-                lead_data.get("github_id") or lead_data.get("id"),
-                lead_data.get("name", ""),
-                lead_data.get("bio", ""),
-                lead_data.get("company", ""),
-                lead_data.get("location", ""),
-                lead_data.get("email", ""),
-                lead_data.get("blog", ""),
-                lead_data.get("twitter_username", ""),
-                lead_data.get("hireable"),
-                lead_data.get("followers", 0),
-                lead_data.get("following", 0),
-                lead_data.get("public_repos", 0),
-                lead_data.get("created_at_gh") or lead_data.get("created_at", ""),
-                json.dumps(lead_data.get("top_languages", []), ensure_ascii=False),
-                lead_data.get("total_stars", 0),
-                json.dumps(lead_data.get("top_repos", []), ensure_ascii=False),
-                lead_data.get("source", ""),
-                lead_data.get("seed_username", ""),
-                lead_data.get("outreach_score", 0),
-                1 if lead_data.get("enriched") else 0,
-            ),
-        )
-        await db.commit()
-    finally:
-        await db.close()
+def _valid_score(score: object) -> bool:
+    return type(score) in (int, float) and 0 <= score <= 100
 
-    return await get_github_lead(project_id, lead_data["login"]) or {}
+
+def _profile_fields(lead: dict) -> dict:
+    fields = {}
+    for key in ("name", "bio", "company", "location", "email", "blog", "twitter_username", "created_at_gh"):
+        value = lead.get(key)
+        if isinstance(value, str) and (value.strip() or lead.get("enriched")):
+            fields[key] = value.strip()
+    created = lead.get("created_at")
+    if "created_at_gh" not in lead and isinstance(created, str) and (created.strip() or lead.get("enriched")):
+        fields["created_at_gh"] = created.strip()
+    if lead.get("hireable") is not None:
+        fields["hireable"] = int(bool(lead["hireable"]))
+    for key in ("followers", "following", "public_repos", "total_stars"):
+        value = lead.get(key)
+        if type(value) is int and 0 <= value < 2**63:
+            fields[key] = value
+    for key, column in (("top_languages", "top_languages"), ("top_repos", "top_repos_json")):
+        if isinstance(lead.get(key), list) and (lead[key] or lead.get("enriched")):
+            fields[column] = json.dumps(lead[key], ensure_ascii=False, allow_nan=False)
+    if lead.get("enriched"):
+        fields["enriched"] = 1
+    if lead.get("outreach_score") is not None:
+        score = lead["outreach_score"]
+        if not _valid_score(score):
+            raise ValueError("Invalid outreach score")
+        fields["outreach_score"] = score
+    return fields
+
+
+def _github_id(lead: dict) -> int | None:
+    value = lead.get("github_id", lead.get("id"))
+    return value if type(value) is int and 0 < value < 2**63 else None
+
+
+async def _upsert(db, project_id: int, login: str, lead: dict, *, raw: bool) -> None:
+    # Only supplied, allowlisted fields may overwrite an existing profile.
+    fields = {} if raw else _profile_fields(lead)
+    if (github_id := _github_id(lead)) is not None:
+        fields["github_id"] = github_id
+    updates = [f"{key} = excluded.{key}" for key in fields]
+    for key in ("source", "seed_username"):
+        fields[key] = lead.get(key) or ""
+        updates.append(f"{key} = COALESCE(NULLIF({key}, ''), excluded.{key})")
+    await db.execute(
+        f"""INSERT INTO github_leads (project_id, login, {", ".join(fields)})
+            VALUES (?, COALESCE((SELECT login FROM github_leads
+                      WHERE project_id = ? AND login = ? COLLATE NOCASE LIMIT 1), ?),
+                    {", ".join("?" for _ in fields)})
+            ON CONFLICT(project_id, login) DO UPDATE SET
+                {", ".join(updates)}, updated_at = datetime('now')""",
+        (project_id, project_id, login, login, *fields.values()),
+    )
+
+
+async def upsert_github_lead(project_id: int, lead_data: dict) -> dict:
+    login = normalize_login(lead_data.get("login"))
+    if not login:
+        raise ValueError("Invalid GitHub username")
+    async with _transaction() as db:
+        await _upsert(db, project_id, login, lead_data, raw=False)
+        cursor = await db.execute(
+            f"SELECT {_LEAD_COLUMNS} FROM github_leads WHERE project_id = ? AND login = ? COLLATE NOCASE",
+            (project_id, login.strip()),
+        )
+        return _lead_row_to_dict(await cursor.fetchone())
+
+
+def _unique_leads(leads: list[dict]) -> dict[str, dict]:
+    result = {}
+    for lead in leads:
+        if isinstance(lead, dict) and (login := normalize_login(lead.get("login"))):
+            merged = result.setdefault(login, {})
+            for key, value in lead.items():
+                if value is None:
+                    continue
+                if not lead.get("enriched") and (
+                    (isinstance(value, str) and not value.strip()) or (isinstance(value, list) and not value)
+                ):
+                    continue
+                merged[key] = value
+    return result
 
 
 async def batch_upsert_github_leads(project_id: int, leads: list[dict]) -> int:
-    """Bulk insert/update leads. Returns count of rows affected."""
-    count = 0
-    db = await get_db()
-    try:
-        for lead in leads:
-            await db.execute(
-                """INSERT INTO github_leads (
-                       project_id, login, github_id, source, seed_username
-                   ) VALUES (?, ?, ?, ?, ?)
-                   ON CONFLICT(project_id, login) DO UPDATE SET
-                       github_id = COALESCE(excluded.github_id, github_id),
-                       updated_at = datetime('now')
-                """,
-                (
-                    project_id,
-                    lead.get("login", ""),
-                    lead.get("github_id") or lead.get("id"),
-                    lead.get("source", ""),
-                    lead.get("seed_username", ""),
-                ),
-            )
-            count += 1
-        await db.commit()
-    finally:
-        await db.close()
-    return count
+    """Return the number of distinct valid leads written in this transaction."""
+    unique = _unique_leads(leads)
+    async with _transaction() as db:
+        for login, lead in unique.items():
+            await _upsert(db, project_id, login, lead, raw=True)
+    return len(unique)
 
 
 async def get_github_lead(project_id: int, login: str) -> dict | None:
@@ -152,13 +189,51 @@ async def get_github_lead(project_id: int, login: str) -> dict | None:
     db = await get_db()
     try:
         cursor = await db.execute(
-            f"SELECT {_LEAD_COLUMNS} FROM github_leads WHERE project_id = ? AND login = ?",
-            (project_id, login),
+            f"SELECT {_LEAD_COLUMNS} FROM github_leads WHERE project_id = ? AND login = ? COLLATE NOCASE",
+            (project_id, login.strip()),
         )
         row = await cursor.fetchone()
         return _lead_row_to_dict(row) if row else None
     finally:
         await db.close()
+
+
+def _lead_filters(
+    project_id: int,
+    *,
+    status: str | None = None,
+    min_score: float | None = None,
+    has_email: bool | None = None,
+    has_twitter: bool | None = None,
+    language: str | None = None,
+    location: str | None = None,
+    enriched: bool | None = None,
+) -> tuple[str, list]:
+    conditions = ["project_id = ?"]
+    params: list = [project_id]
+
+    if status:
+        conditions.append("outreach_status = ?")
+        params.append(status)
+    if min_score is not None:
+        conditions.append("outreach_score >= ?")
+        params.append(min_score)
+    if has_email is not None:
+        conditions.append("email != ''" if has_email else "email = ''")
+    if has_twitter is not None:
+        conditions.append("twitter_username != ''" if has_twitter else "twitter_username = ''")
+    if language:
+        conditions.append("instr(lower(top_languages), lower(?)) > 0")
+        params.append(language)
+    if location:
+        conditions.append("instr(lower(location), lower(?)) > 0")
+        params.append(location)
+    if enriched is not None:
+        conditions.append("enriched = ?")
+        params.append(1 if enriched else 0)
+
+    where = " AND ".join(conditions)
+    return where, params
 
 
 async def list_github_leads(
@@ -175,37 +250,22 @@ async def list_github_leads(
     offset: int = 0,
 ) -> list[dict]:
     """List GitHub leads with optional filters, highest score first."""
-    conditions = ["project_id = ?"]
-    params: list = [project_id]
-
-    if status:
-        conditions.append("outreach_status = ?")
-        params.append(status)
-    if min_score is not None:
-        conditions.append("outreach_score >= ?")
-        params.append(min_score)
-    if has_email:
-        conditions.append("email != ''")
-    if has_twitter:
-        conditions.append("twitter_username != ''")
-    if language:
-        conditions.append("top_languages LIKE ?")
-        params.append(f"%{language}%")
-    if location:
-        conditions.append("location LIKE ?")
-        params.append(f"%{location}%")
-    if enriched is not None:
-        conditions.append("enriched = ?")
-        params.append(1 if enriched else 0)
-
-    where = " AND ".join(conditions)
-    params.extend([limit, offset])
-
+    where, params = _lead_filters(
+        project_id,
+        status=status,
+        min_score=min_score,
+        has_email=has_email,
+        has_twitter=has_twitter,
+        language=language,
+        location=location,
+        enriched=enriched,
+    )
+    params.extend([max(0, min(limit, 5000)), max(0, min(offset, 2**63 - 1))])
     db = await get_db()
     try:
         cursor = await db.execute(
             f"SELECT {_LEAD_COLUMNS} FROM github_leads WHERE {where}"
-            " ORDER BY outreach_score DESC, created_at DESC LIMIT ? OFFSET ?",
+            " ORDER BY outreach_score DESC, created_at DESC, id DESC LIMIT ? OFFSET ?",
             params,
         )
         rows = await cursor.fetchall()
@@ -218,29 +278,28 @@ async def count_github_leads(
     project_id: int,
     *,
     status: str | None = None,
+    min_score: float | None = None,
     has_email: bool | None = None,
     has_twitter: bool | None = None,
+    language: str | None = None,
+    location: str | None = None,
     enriched: bool | None = None,
 ) -> int:
-    """Count leads matching filters."""
-    conditions = ["project_id = ?"]
-    params: list = [project_id]
-    if status:
-        conditions.append("outreach_status = ?")
-        params.append(status)
-    if has_email:
-        conditions.append("email != ''")
-    if has_twitter:
-        conditions.append("twitter_username != ''")
-    if enriched is not None:
-        conditions.append("enriched = ?")
-        params.append(1 if enriched else 0)
-
-    where = " AND ".join(conditions)
+    where, params = _lead_filters(
+        project_id,
+        status=status,
+        min_score=min_score,
+        has_email=has_email,
+        has_twitter=has_twitter,
+        language=language,
+        location=location,
+        enriched=enriched,
+    )
     db = await get_db()
     try:
         cursor = await db.execute(
-            f"SELECT COUNT(*) FROM github_leads WHERE {where}", params,
+            f"SELECT COUNT(*) FROM github_leads WHERE {where}",
+            params,
         )
         row = await cursor.fetchone()
         return row[0] if row else 0
@@ -252,18 +311,19 @@ async def update_lead_outreach(
     project_id: int,
     login: str,
     status: str,
-    channel: str = "",
-    note: str = "",
+    channel: str | None = None,
+    note: str | None = None,
 ) -> bool:
     """Update a lead's outreach status."""
     db = await get_db()
     try:
         cursor = await db.execute(
             """UPDATE github_leads
-               SET outreach_status = ?, outreach_channel = ?, outreach_note = ?,
+               SET outreach_status = ?, outreach_channel = COALESCE(?, outreach_channel),
+                   outreach_note = COALESCE(?, outreach_note),
                    updated_at = datetime('now')
-               WHERE project_id = ? AND login = ?""",
-            (status, channel, note, project_id, login),
+               WHERE project_id = ? AND login = ? COLLATE NOCASE""",
+            (status, channel, note, project_id, login.strip()),
         )
         await db.commit()
         return cursor.rowcount > 0
@@ -273,11 +333,13 @@ async def update_lead_outreach(
 
 async def update_lead_score(project_id: int, login: str, score: float) -> bool:
     """Update a lead's outreach score."""
+    if not _valid_score(score):
+        raise ValueError("Invalid outreach score")
     db = await get_db()
     try:
         cursor = await db.execute(
-            "UPDATE github_leads SET outreach_score = ?, updated_at = datetime('now') WHERE project_id = ? AND login = ?",
-            (score, project_id, login),
+            "UPDATE github_leads SET outreach_score = ?, updated_at = datetime('now') WHERE project_id = ? AND login = ? COLLATE NOCASE",
+            (score, project_id, login.strip()),
         )
         await db.commit()
         return cursor.rowcount > 0
@@ -286,46 +348,21 @@ async def update_lead_score(project_id: int, login: str, score: float) -> bool:
 
 
 async def batch_update_enrichment(project_id: int, enriched_leads: list[dict]) -> int:
-    """Mark leads as enriched and populate profile fields."""
+    """Write profile updates and optional scores together, counting only matching leads."""
     count = 0
-    db = await get_db()
-    try:
-        for lead in enriched_leads:
-            login = lead.get("login", "")
-            if not login:
-                continue
-            await db.execute(
-                """UPDATE github_leads SET
-                       name = ?, bio = ?, company = ?, location = ?,
-                       email = ?, blog = ?, twitter_username = ?, hireable = ?,
-                       followers = ?, following = ?, public_repos = ?,
-                       created_at_gh = ?, top_languages = ?, total_stars = ?,
-                       top_repos_json = ?, enriched = 1, updated_at = datetime('now')
-                   WHERE project_id = ? AND login = ?""",
-                (
-                    lead.get("name", ""),
-                    lead.get("bio", ""),
-                    lead.get("company", ""),
-                    lead.get("location", ""),
-                    lead.get("email", ""),
-                    lead.get("blog", ""),
-                    lead.get("twitter_username", ""),
-                    lead.get("hireable"),
-                    lead.get("followers", 0),
-                    lead.get("following", 0),
-                    lead.get("public_repos", 0),
-                    lead.get("created_at_gh") or lead.get("created_at", ""),
-                    json.dumps(lead.get("top_languages", []), ensure_ascii=False),
-                    lead.get("total_stars", 0),
-                    json.dumps(lead.get("top_repos", []), ensure_ascii=False),
-                    project_id,
-                    login,
-                ),
+    async with _transaction() as db:
+        for login, lead in _unique_leads(enriched_leads).items():
+            fields = _profile_fields(lead)
+            fields["enriched"] = 1
+            if (github_id := _github_id(lead)) is not None:
+                fields["github_id"] = github_id
+            updates = ", ".join(f"{key} = ?" for key in fields)
+            cursor = await db.execute(
+                f"UPDATE github_leads SET {updates}, updated_at = datetime('now') "
+                "WHERE project_id = ? AND login = ? COLLATE NOCASE",
+                (*fields.values(), project_id, login),
             )
-            count += 1
-        await db.commit()
-    finally:
-        await db.close()
+            count += cursor.rowcount
     return count
 
 
@@ -334,8 +371,8 @@ async def get_unenriched_leads(project_id: int, limit: int = 50) -> list[dict]:
     db = await get_db()
     try:
         cursor = await db.execute(
-            f"SELECT {_LEAD_COLUMNS} FROM github_leads WHERE project_id = ? AND enriched = 0 LIMIT ?",
-            (project_id, limit),
+            f"SELECT {_LEAD_COLUMNS} FROM github_leads WHERE project_id = ? AND enriched = 0 ORDER BY id LIMIT ?",
+            (project_id, max(0, min(limit, 5000))),
         )
         rows = await cursor.fetchall()
         return [_lead_row_to_dict(r) for r in rows]
@@ -348,7 +385,8 @@ async def delete_github_leads(project_id: int) -> int:
     db = await get_db()
     try:
         cursor = await db.execute(
-            "DELETE FROM github_leads WHERE project_id = ?", (project_id,),
+            "DELETE FROM github_leads WHERE project_id = ?",
+            (project_id,),
         )
         await db.commit()
         return cursor.rowcount
@@ -392,29 +430,25 @@ async def create_discovery_run(
     max_hops: int = 1,
 ) -> dict:
     """Create a new discovery run record."""
-    db = await get_db()
-    try:
+    async with _transaction() as db:
+        if task_id:
+            cursor = await db.execute(
+                f"SELECT {_RUN_COLUMNS} FROM github_discovery_runs WHERE project_id = ? AND task_id = ? LIMIT 1",
+                (project_id, task_id),
+            )
+            if row := await cursor.fetchone():
+                return _run_row_to_dict(row)
         cursor = await db.execute(
             """INSERT INTO github_discovery_runs
                    (project_id, task_id, seed_username, source, max_hops)
                VALUES (?, ?, ?, ?, ?)""",
             (project_id, task_id, seed_username, source, max_hops),
         )
-        await db.commit()
-        run_id = cursor.lastrowid
-    finally:
-        await db.close()
-
-    db = await get_db()
-    try:
         cursor = await db.execute(
             f"SELECT {_RUN_COLUMNS} FROM github_discovery_runs WHERE id = ?",
-            (run_id,),
+            (cursor.lastrowid,),
         )
-        row = await cursor.fetchone()
-        return _run_row_to_dict(row) if row else {}
-    finally:
-        await db.close()
+        return _run_row_to_dict(await cursor.fetchone())
 
 
 async def update_discovery_run(run_id: int, **fields) -> bool:
@@ -422,12 +456,18 @@ async def update_discovery_run(run_id: int, **fields) -> bool:
     if not fields:
         return False
     allowed = {
-        "total_discovered", "total_enriched", "status", "error", "completed_at",
+        "total_discovered",
+        "total_enriched",
+        "status",
+        "error",
+        "completed_at",
     }
     updates = []
     params: list = []
     for key, val in fields.items():
-        if key in allowed:
+        if key == "completed_at" and val == "datetime('now')":
+            updates.append("completed_at = datetime('now')")
+        elif key in allowed:
             updates.append(f"{key} = ?")
             params.append(val)
     if not updates:
@@ -450,8 +490,8 @@ async def list_discovery_runs(project_id: int, limit: int = 20) -> list[dict]:
     db = await get_db()
     try:
         cursor = await db.execute(
-            f"SELECT {_RUN_COLUMNS} FROM github_discovery_runs WHERE project_id = ? ORDER BY created_at DESC LIMIT ?",
-            (project_id, limit),
+            f"SELECT {_RUN_COLUMNS} FROM github_discovery_runs WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+            (project_id, max(0, min(limit, 5000))),
         )
         rows = await cursor.fetchall()
         return [_run_row_to_dict(r) for r in rows]
@@ -485,3 +525,70 @@ async def get_github_lead_stats(project_id: int) -> dict:
         }
     finally:
         await db.close()
+
+
+async def score_enriched_leads(project_id: int, score_lead: Callable[[dict], float]) -> int:
+    """Score a consistent snapshot in bounded batches, independent of score order."""
+    count = last_id = 0
+    async with _transaction() as db:
+        while True:
+            cursor = await db.execute(
+                f"SELECT {_LEAD_COLUMNS} FROM github_leads "
+                "WHERE project_id = ? AND enriched = 1 AND id > ? ORDER BY id LIMIT 500",
+                (project_id, last_id),
+            )
+            rows = await cursor.fetchall()
+            if not rows:
+                break
+            scores = [(score_lead(_lead_row_to_dict(row)), row[0]) for row in rows]
+            if any(not _valid_score(score) for score, _ in scores):
+                raise ValueError("Invalid outreach score")
+            await db.executemany(
+                "UPDATE github_leads SET outreach_score = ?, updated_at = datetime('now') WHERE id = ?",
+                scores,
+            )
+            last_id = rows[-1][0]
+            count += len(rows)
+    return count
+
+
+async def create_outreach_draft(lead: dict, channel: str, message: str) -> int | None:
+    """Recheck the selected recipient after generation and queue the draft atomically."""
+    project_id, login = lead["project_id"], lead["login"]
+    async with _transaction() as db:
+        cursor = await db.execute(
+            """UPDATE github_leads SET outreach_status = 'draft_pending',
+                   outreach_channel = ?, updated_at = datetime('now')
+               WHERE id = ? AND project_id = ? AND login = ?
+                 AND outreach_status = ? AND outreach_status NOT IN ('draft_pending', 'opted_out')
+                 AND email = ? AND twitter_username = ?""",
+            (channel, lead["id"], project_id, login, lead["outreach_status"], lead["email"], lead["twitter_username"]),
+        )
+        if not cursor.rowcount:
+            return None
+        payload = {
+            "login": login,
+            "channel": channel,
+            "recipient_email": lead["email"],
+            "recipient_twitter": lead["twitter_username"],
+        }
+        preview = {"recipient": f"@{login}", "name": lead["name"], "channel": channel}
+        cursor = await db.execute(
+            """INSERT INTO approvals (
+                   project_id, channel, approval_type, title, target_label, target_url,
+                   agent_name, content, payload_json, preview_json
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                project_id,
+                f"github_{channel}",
+                f"github_outreach_{channel}",
+                f"GitHub outreach to {lead['name'] or login}",
+                f"@{login}",
+                f"https://github.com/{login}",
+                "GitHub Outreach Expert",
+                message,
+                json.dumps(payload),
+                json.dumps(preview),
+            ),
+        )
+        return cursor.lastrowid

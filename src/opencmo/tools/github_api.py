@@ -5,61 +5,140 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from typing import Any, Optional
+import re
+import time
+from typing import Any
 
 import httpx
+
+from opencmo.storage.github import normalize_login
 
 logger = logging.getLogger(__name__)
 
 _API_BASE = "https://api.github.com"
-_SEM = asyncio.Semaphore(10)  # max concurrent GitHub requests
-_rate_remaining: int = 5000  # optimistic default
+_SEM = asyncio.Semaphore(10)
+_rate_remaining = 5000
+_MAX_ATTEMPTS = 3
+_MAX_WAIT = 5
+
+
+class GitHubRateLimitError(httpx.HTTPStatusError):
+    """The current GitHub request exhausted its rate budget."""
 
 
 async def _get_github_token() -> str | None:
-    """Resolve token: DB settings > env var."""
+    """Allow system credentials only for the admin account and unscoped CLI."""
+    from opencmo import llm, storage
+
+    account = llm.get_current_account_id()
+    request_token = (llm.get_request_keys().get("GITHUB_TOKEN") or "").strip()
+    if request_token:
+        return request_token
+    if account is None:
+        return await _system_github_token()
+    try:
+        value = await storage.get_account_setting(account, "GITHUB_TOKEN")
+        if value and value.strip():
+            return value.strip()
+        if account == await storage.get_admin_account_id():
+            return await _system_github_token()
+        return None
+    except Exception:
+        return None
+
+
+async def _system_github_token() -> str | None:
+    """Public repo stats and unscoped CLI calls use the system configuration."""
     try:
         from opencmo.storage.settings import get_setting
+
         val = await get_setting("GITHUB_TOKEN")
-        if val:
-            return val
+        if isinstance(val, str) and val.strip():
+            return val.strip()
     except Exception:
         pass
-    return os.environ.get("GITHUB_TOKEN")
+    return (os.environ.get("GITHUB_TOKEN") or "").strip() or None
 
 
-async def _github_get(
-    path: str,
-    *,
-    token: str | None = None,
-    params: dict | None = None,
-) -> dict | list:
-    """Single authenticated GET request to api.github.com."""
+def _integer(value: Any) -> int | None:
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 19:
+        value = int(value)
+    if type(value) is int and 0 <= value < 2**63:
+        return value
+    return None
+
+
+def _retry_delay(headers: httpx.Headers, attempt: int) -> float:
+    retry_after = _integer(headers.get("retry-after"))
+    if retry_after is not None:
+        return retry_after
+    if headers.get("x-ratelimit-remaining") == "0":
+        reset = _integer(headers.get("x-ratelimit-reset"))
+        if reset is not None:
+            return max(0, reset - time.time())
+    return 2**attempt
+
+
+async def _request(path: str, token: str | None, params: dict | None) -> httpx.Response:
     global _rate_remaining
-
+    if not path.startswith("/") or path.startswith("//") or "?" in path or "#" in path:
+        raise ValueError("Invalid GitHub API path")
     if token is None:
         token = await _get_github_token()
-
-    headers: dict[str, str] = {"Accept": "application/vnd.github+json"}
+    headers = {"Accept": "application/vnd.github+json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    async with _SEM:
-        # Throttle when rate limit is low
-        if _rate_remaining < 500:
-            logger.info("GitHub rate limit low (%d), throttling", _rate_remaining)
-            await asyncio.sleep(2)
+    async with httpx.AsyncClient(timeout=30) as client:
+        for attempt in range(_MAX_ATTEMPTS):
+            try:
+                async with _SEM:
+                    response = await client.get(f"{_API_BASE}{path}", headers=headers, params=params)
+            except httpx.TransportError:
+                if attempt + 1 == _MAX_ATTEMPTS:
+                    raise httpx.RequestError("GitHub API request failed") from None
+                await asyncio.sleep(2**attempt)
+                continue
+            except Exception:
+                raise httpx.RequestError("GitHub API request failed") from None
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            resp = await client.get(f"{_API_BASE}{path}", headers=headers, params=params)
+            remaining = _integer(response.headers.get("x-ratelimit-remaining"))
+            if remaining is not None:
+                _rate_remaining = remaining
+            status = response.status_code
+            limited = status == 429 or (status == 403 and (remaining == 0 or "retry-after" in response.headers))
+            if 200 <= status < 300:
+                return response
+            delay = _retry_delay(response.headers, attempt)
+            transient = limited or status in {500, 502, 503, 504}
+            if transient and attempt + 1 < _MAX_ATTEMPTS and delay <= _MAX_WAIT:
+                await asyncio.sleep(delay)
+                continue
+            # Keep the caller's status/response-header contract without exposing
+            # the Authorization header, query, or upstream body to worker logs.
+            error = GitHubRateLimitError if limited else httpx.HTTPStatusError
+            request = httpx.Request("GET", _API_BASE)
+            raise error(
+                "GitHub API rate limit exceeded" if limited else f"GitHub API returned HTTP {status}",
+                request=request,
+                response=httpx.Response(status, headers=response.headers, request=request),
+            )
+    raise AssertionError("No GitHub request attempted")
 
-        # Track rate limits
-        remaining = resp.headers.get("X-RateLimit-Remaining")
-        if remaining is not None:
-            _rate_remaining = int(remaining)
 
-        resp.raise_for_status()
-        return resp.json()
+async def _github_get(path: str, *, token: str | None = None, params: dict | None = None) -> dict | list:
+    response = await _request(path, token, params)
+    try:
+        payload = response.json()
+    except (ValueError, RecursionError):
+        raise ValueError("Invalid GitHub API JSON") from None
+    if not isinstance(payload, (dict, list)):
+        raise ValueError("Invalid GitHub API response")
+    return payload
+
+
+def _page_size(value: int) -> int:
+    return min(100, max(1, value))
 
 
 async def _github_get_paginated(
@@ -67,111 +146,131 @@ async def _github_get_paginated(
     *,
     per_page: int = 100,
     max_pages: int = 3,
+    search: dict | None = None,
 ) -> list[dict]:
-    """Paginated GET that collects multiple pages."""
-    all_items: list[dict] = []
-    token = await _get_github_token()
-    for page in range(1, max_pages + 1):
-        items = await _github_get(
-            path, token=token, params={"per_page": per_page, "page": page},
-        )
+    """Bound network work even if the server returns oversized pages."""
+    per_page = _page_size(per_page)
+    token = await _get_github_token() or ""
+    result = []
+    for page in range(1, min(max_pages, 10) + 1):
+        params = {**(search or {}), "per_page": per_page, "page": page}
+        items = await _github_get(path, token=token, params=params)
+        if search is not None:
+            items = items.get("items") if isinstance(items, dict) else None
         if not isinstance(items, list):
-            break
-        all_items.extend(items)
+            raise ValueError("Invalid GitHub API page")
+        result.extend(item for item in items[:per_page] if isinstance(item, dict))
         if len(items) < per_page:
-            break  # last page
-    return all_items
+            break
+    return result
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
+def _login(value: str) -> str:
+    login = normalize_login(value)
+    if not login:
+        raise ValueError("Invalid GitHub username")
+    return login
+
+
+def _text(value: Any) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _users(items: list[dict]) -> list[dict]:
+    users = {}
+    for item in items:
+        login = normalize_login(item.get("login"))
+        if login:
+            users.setdefault(login, {"login": login, "github_id": _integer(item.get("id"))})
+    return list(users.values())
 
 
 async def fetch_user_profile(login: str) -> dict:
-    """GET /users/{login} -> profile dict."""
+    login = _login(login)
     raw = await _github_get(f"/users/{login}")
-    if not isinstance(raw, dict):
-        return {}
+    if not isinstance(raw, dict) or normalize_login(raw.get("login")) != login:
+        raise ValueError("Invalid GitHub profile")
     return {
-        "login": raw.get("login", login),
-        "github_id": raw.get("id"),
-        "name": raw.get("name") or "",
-        "bio": raw.get("bio") or "",
-        "company": raw.get("company") or "",
-        "location": raw.get("location") or "",
-        "email": raw.get("email") or "",
-        "blog": raw.get("blog") or "",
-        "twitter_username": raw.get("twitter_username") or "",
-        "hireable": raw.get("hireable"),
-        "followers": raw.get("followers", 0),
-        "following": raw.get("following", 0),
-        "public_repos": raw.get("public_repos", 0),
-        "created_at_gh": raw.get("created_at", ""),
+        "login": login,
+        "github_id": _integer(raw.get("id")),
+        **{
+            key: _text(raw.get(key))
+            for key in (
+                "name",
+                "bio",
+                "company",
+                "location",
+                "email",
+                "blog",
+                "twitter_username",
+            )
+        },
+        "hireable": raw.get("hireable") if isinstance(raw.get("hireable"), bool) else None,
+        **{key: _integer(raw.get(key)) or 0 for key in ("followers", "following", "public_repos")},
+        "created_at_gh": _text(raw.get("created_at")),
+    }
+
+
+def _repo_fields(repo: dict) -> dict:
+    topics = repo.get("topics")
+    return {
+        "description": _text(repo.get("description")),
+        "language": _text(repo.get("language")),
+        "stars": _integer(repo.get("stargazers_count")) or 0,
+        "topics": [t for t in topics if isinstance(t, str)] if isinstance(topics, list) else [],
     }
 
 
 async def fetch_user_repos(login: str, per_page: int = 30) -> list[dict]:
-    """GET /users/{login}/repos sorted by most recently pushed."""
+    per_page = _page_size(per_page)
     raw = await _github_get(
-        f"/users/{login}/repos",
+        f"/users/{_login(login)}/repos",
         params={"sort": "pushed", "per_page": per_page, "direction": "desc"},
     )
     if not isinstance(raw, list):
-        return []
+        raise ValueError("Invalid GitHub repositories")
     return [
-        {
-            "name": r.get("name", ""),
-            "description": r.get("description") or "",
-            "language": r.get("language") or "",
-            "stars": r.get("stargazers_count", 0),
-            "topics": r.get("topics", []),
-            "updated_at": r.get("pushed_at", ""),
-        }
-        for r in raw
+        {"name": _text(r.get("name")), "updated_at": _text(r.get("pushed_at")), **_repo_fields(r)}
+        for r in raw[:per_page]
+        if isinstance(r, dict) and _text(r.get("name"))
     ]
 
 
 async def fetch_followers(login: str, per_page: int = 100, max_pages: int = 3) -> list[dict]:
-    """GET /users/{login}/followers with pagination."""
-    items = await _github_get_paginated(
-        f"/users/{login}/followers", per_page=per_page, max_pages=max_pages,
+    return _users(
+        await _github_get_paginated(
+            f"/users/{_login(login)}/followers",
+            per_page=per_page,
+            max_pages=max_pages,
+        )
     )
-    return [{"login": u.get("login", ""), "github_id": u.get("id")} for u in items if u.get("login")]
 
 
 async def fetch_following(login: str, per_page: int = 100, max_pages: int = 3) -> list[dict]:
-    """GET /users/{login}/following with pagination."""
-    items = await _github_get_paginated(
-        f"/users/{login}/following", per_page=per_page, max_pages=max_pages,
+    return _users(
+        await _github_get_paginated(
+            f"/users/{_login(login)}/following",
+            per_page=per_page,
+            max_pages=max_pages,
+        )
     )
-    return [{"login": u.get("login", ""), "github_id": u.get("id")} for u in items if u.get("login")]
 
 
 async def enrich_user(login: str) -> dict:
     """Fetch profile + repos, compute top languages and stars."""
     profile = await fetch_user_profile(login)
     repos = await fetch_user_repos(login)
-
     languages: dict[str, int] = {}
-    total_stars = 0
     for repo in repos:
-        lang = repo.get("language")
+        lang = repo["language"]
         if lang:
             languages[lang] = languages.get(lang, 0) + 1
-        total_stars += repo.get("stars", 0)
-
-    top_langs = [language for language, _count in sorted(languages.items(), key=lambda item: -item[1])[:5]]
-    top_repos = sorted(repos, key=lambda r: r.get("stars", 0), reverse=True)[:5]
-
+    top_repos = sorted(repos, key=lambda r: -r["stars"])[:5]
     return {
         **profile,
-        "top_languages": top_langs,
-        "total_stars": total_stars,
-        "top_repos": [
-            {"name": r["name"], "description": r["description"], "language": r["language"], "stars": r["stars"]}
-            for r in top_repos
-        ],
+        "top_languages": sorted(languages, key=languages.get, reverse=True)[:5],
+        "total_stars": min(sum(r["stars"] for r in repos), 2**63 - 1),
+        "top_repos": [{key: r[key] for key in ("name", "description", "language", "stars")} for r in top_repos],
         "enriched": True,
     }
 
@@ -184,34 +283,22 @@ async def search_repositories(
     per_page: int = 30,
     max_pages: int = 2,
 ) -> list[dict]:
-    """Search GitHub repos. Returns list of {full_name, description, language, stars, topics, owner_login}."""
-    q = query
     if language:
-        q += f" language:{language}"
-
-    all_repos: list[dict] = []
-    token = await _get_github_token()
-    for page in range(1, max_pages + 1):
-        raw = await _github_get(
-            "/search/repositories",
-            token=token,
-            params={"q": q, "sort": sort, "per_page": per_page, "page": page},
-        )
-        if not isinstance(raw, dict):
-            break
-        items = raw.get("items", [])
-        for r in items:
-            all_repos.append({
-                "full_name": r.get("full_name", ""),
-                "description": r.get("description") or "",
-                "language": r.get("language") or "",
-                "stars": r.get("stargazers_count", 0),
-                "topics": r.get("topics", []),
-                "owner_login": r.get("owner", {}).get("login", ""),
-            })
-        if len(items) < per_page:
-            break
-    return all_repos
+        query += f" language:{language}"
+    items = await _github_get_paginated(
+        "/search/repositories",
+        search={"q": query, "sort": sort},
+        per_page=per_page,
+        max_pages=max_pages,
+    )
+    repos = {}
+    for item in items:
+        full_name = _text(item.get("full_name"))
+        owner = item.get("owner")
+        login = normalize_login(owner.get("login")) if isinstance(owner, dict) else ""
+        if login and full_name:
+            repos.setdefault(full_name.lower(), {"full_name": full_name, "owner_login": login, **_repo_fields(item)})
+    return list(repos.values())
 
 
 async def search_users(
@@ -221,119 +308,46 @@ async def search_users(
     per_page: int = 30,
     max_pages: int = 2,
 ) -> list[dict]:
-    """Search GitHub users. Returns list of {login, github_id}."""
-    all_users: list[dict] = []
-    token = await _get_github_token()
-    for page in range(1, max_pages + 1):
-        raw = await _github_get(
+    return _users(
+        await _github_get_paginated(
             "/search/users",
-            token=token,
-            params={"q": query, "sort": sort, "per_page": per_page, "page": page},
+            search={"q": query, "sort": sort},
+            per_page=per_page,
+            max_pages=max_pages,
         )
-        if not isinstance(raw, dict):
-            break
-        items = raw.get("items", [])
-        for u in items:
-            login = u.get("login", "")
-            if login:
-                all_users.append({"login": login, "github_id": u.get("id")})
-        if len(items) < per_page:
-            break
-    return all_users
-
-
-async def fetch_stargazers(
-    owner: str,
-    repo: str,
-    per_page: int = 100,
-    max_pages: int = 2,
-) -> list[dict]:
-    """Fetch users who starred a repo. Returns list of {login, github_id}."""
-    items = await _github_get_paginated(
-        f"/repos/{owner}/{repo}/stargazers",
-        per_page=per_page,
-        max_pages=max_pages,
     )
-    return [{"login": u.get("login", ""), "github_id": u.get("id")} for u in items if u.get("login")]
+
+
+async def fetch_stargazers(owner: str, repo: str, per_page: int = 100, max_pages: int = 2) -> list[dict]:
+    if not re.fullmatch(r"[a-zA-Z0-9._-]{1,100}", repo) or repo in {".", ".."}:
+        raise ValueError("Invalid GitHub repository")
+    return _users(
+        await _github_get_paginated(
+            f"/repos/{_login(owner)}/{repo}/stargazers",
+            per_page=per_page,
+            max_pages=max_pages,
+        )
+    )
 
 
 def get_rate_remaining() -> int:
-    """Return current known rate limit remaining."""
+    """Last observed remaining count, which may belong to a different resource."""
     return _rate_remaining
 
 
-# ---------------------------------------------------------------------------
-# Public wrappers used by the marketing site (web/github_stats.py).
-#
-# Contract differs from `_github_get`:
-#   - `_github_get` (private) raises on HTTP/network failure (existing
-#     internal callers depend on this exception path)
-#   - `github_get_with_headers` (public) swallows failure and returns
-#     (None, headers_or_{}) so the marketing-site Built-in-open block
-#     can degrade gracefully when GitHub is flaky.
-# ---------------------------------------------------------------------------
-
-
-async def get_github_token() -> Optional[str]:
-    """Public wrapper for token resolution. Reads DB settings then env."""
+async def get_github_token() -> str | None:
     return await _get_github_token()
 
 
-async def github_get_with_headers(
-    path: str,
-    params: Optional[dict] = None,
-) -> tuple[Optional[Any], dict[str, str]]:
-    """Like ``_github_get`` but also returns response headers and
-    swallows failures.
-
-    Reuses ``_SEM`` + ``_rate_remaining`` tracking. Return type is
-    ``Optional[Any]`` not ``Optional[dict]`` because GitHub endpoints
-    return both objects (e.g. ``/repos/X``) and arrays (e.g.
-    ``/repos/X/contributors``). Caller must type-narrow.
-
-    Returns:
-        (parsed_json, headers_dict) on success
-        (None, headers_dict_or_{}) on any failure (4xx / 5xx / network / parse)
-    """
-    global _rate_remaining
-
-    token = await _get_github_token()
-    headers: dict[str, str] = {"Accept": "application/vnd.github+json"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    async with _SEM:
-        if _rate_remaining < 500:
-            logger.info("GitHub rate limit low (%d), throttling", _rate_remaining)
-            await asyncio.sleep(2)
-
-        try:
-            async with httpx.AsyncClient(timeout=30) as client:
-                resp = await client.get(
-                    f"{_API_BASE}{path}",
-                    headers=headers,
-                    params=params,
-                )
-        except Exception as exc:
-            logger.warning("github_get_with_headers network failure for %s: %s", path, exc)
-            return (None, {})
-
-        # Track rate limits regardless of status
-        remaining = resp.headers.get("X-RateLimit-Remaining")
-        if remaining is not None:
-            try:
-                _rate_remaining = int(remaining)
-            except ValueError:
-                pass
-
-        resp_headers = dict(resp.headers)
-        if resp.status_code >= 400:
-            logger.warning(
-                "github_get_with_headers %s returned %d", path, resp.status_code,
-            )
-            return (None, resp_headers)
-        try:
-            return (resp.json(), resp_headers)
-        except Exception as exc:
-            logger.warning("github_get_with_headers parse failure for %s: %s", path, exc)
-            return (None, resp_headers)
+async def github_get_with_headers(path: str, params: dict | None = None) -> tuple[Any | None, dict[str, str]]:
+    """Marketing site fallback returns None with available response headers on failures."""
+    headers = {}
+    try:
+        response = await _request(path, await _system_github_token() or "", params)
+        headers = dict(response.headers)
+        return response.json(), headers
+    except httpx.HTTPStatusError as exc:
+        headers = dict(exc.response.headers)
+    except Exception:
+        logger.warning("GitHub stats request failed")
+    return None, headers

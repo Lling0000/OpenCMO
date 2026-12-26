@@ -480,7 +480,7 @@ async def claim_next_queued_task(*, worker_id: str) -> dict | None:
                FROM background_tasks
                WHERE status = 'queued'
                  AND (run_after IS NULL OR run_after <= datetime('now'))
-               ORDER BY priority DESC, created_at ASC
+               ORDER BY priority DESC, created_at ASC, id ASC
                LIMIT 1""",
         )
         row = await cursor.fetchone()

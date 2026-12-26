@@ -679,6 +679,34 @@ CREATE TABLE IF NOT EXISTS github_discovery_runs (
     completed_at TEXT
 );
 
+-- Keep run creation and completion in the task transaction, including queued
+-- cancellations and stale-worker recovery where the executor never finishes.
+CREATE INDEX IF NOT EXISTS idx_github_runs_task ON github_discovery_runs(project_id, task_id);
+-- Replace the legacy trigger atomically on existing databases as well.
+SAVEPOINT refresh_github_run_queued;
+DROP TRIGGER IF EXISTS github_run_queued;
+CREATE TRIGGER github_run_queued AFTER INSERT ON background_tasks
+WHEN NEW.kind = 'github_enrich' AND NEW.project_id IS NOT NULL
+BEGIN
+    INSERT INTO github_discovery_runs(project_id, task_id, seed_username, source, max_hops)
+    VALUES (NEW.project_id, NEW.task_id, COALESCE(json_extract(NEW.payload_json, '$.seed_username'), ''),
+            COALESCE(json_extract(NEW.payload_json, '$.source'), 'both'),
+            COALESCE(json_extract(NEW.payload_json, '$.max_hops'), 1));
+END;
+RELEASE refresh_github_run_queued;
+CREATE TRIGGER IF NOT EXISTS github_run_finished AFTER UPDATE OF status ON background_tasks
+WHEN NEW.kind = 'github_enrich' AND NEW.status IN ('completed', 'failed', 'cancelled')
+BEGIN
+    UPDATE github_discovery_runs SET
+        status = NEW.status, completed_at = NEW.completed_at,
+        total_discovered = COALESCE(json_extract(NEW.result_json, '$.total_discovered'), total_discovered),
+        total_enriched = COALESCE(json_extract(NEW.result_json, '$.total_enriched'), total_enriched),
+        error = CASE WHEN NEW.status != 'failed' THEN ''
+                     WHEN json_extract(NEW.error_json, '$.code') = 'github_rate_limit' THEN 'GitHub API rate limit exceeded'
+                     ELSE 'GitHub discovery failed' END
+    WHERE project_id = NEW.project_id AND task_id = NEW.task_id;
+END;
+
 CREATE TABLE IF NOT EXISTS blog_drafts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id INTEGER NOT NULL REFERENCES projects(id),
