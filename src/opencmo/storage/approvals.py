@@ -103,6 +103,22 @@ async def get_approval(approval_id: int, account_id: int | None = None) -> dict 
         await db.close()
 
 
+async def count_pending_approvals(account_id: int, project_id: int | None = None) -> int:
+    """Count the whole queue without loading draft contents or applying a page limit."""
+    sql = """SELECT COUNT(*) FROM approvals a JOIN projects p ON p.id = a.project_id
+             WHERE a.status = 'pending' AND p.account_id = ?"""
+    params = [account_id]
+    if project_id is not None:
+        sql += " AND a.project_id = ?"
+        params.append(project_id)
+    db = await get_db()
+    try:
+        cursor = await db.execute(sql, params)
+        return (await cursor.fetchone())[0]
+    finally:
+        await db.close()
+
+
 async def list_approvals(status: str | None = None, limit: int = 50, account_id: int | None = None) -> list[dict]:
     """List approvals, newest first."""
     db = await get_db()

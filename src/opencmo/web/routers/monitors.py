@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
 from urllib.parse import urlparse, urlunparse
 
@@ -10,6 +11,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from opencmo import storage
+from opencmo.scheduler import is_valid_cron
+from opencmo.tools.public_fetch import is_public_host
 from opencmo.web.auth import get_request_account_id, get_request_user_id
 
 router = APIRouter(prefix="/api/v1")
@@ -31,13 +34,20 @@ def _normalize_locale(value: str | None) -> str:
 
 
 def _is_valid_hostname(hostname: str) -> bool:
-    if hostname == "localhost":
-        return True
-    try:
-        ipaddress.ip_address(hostname)
-        return True
-    except ValueError:
-        pass
+    if not hostname.isascii() or "%" in hostname:
+        return False
+    if os.environ.get("OPENCMO_ALLOW_LOOPBACK_MONITORS") == "1":
+        if hostname in {"localhost", "::1"}:
+            return True
+        try:
+            if ipaddress.IPv4Address(hostname).is_loopback:
+                return True
+        except ValueError:
+            pass
+    if not is_public_host(hostname):
+        return False
+    if ":" in hostname:
+        return True  # IPv6 was validated by is_public_host.
     if "." not in hostname:
         return False
     labels = hostname.split(".")
@@ -52,31 +62,35 @@ def _is_valid_hostname(hostname: str) -> bool:
 
 
 def _normalize_monitor_url(raw_url: str) -> tuple[str, str]:
+    if not isinstance(raw_url, str) or len(raw_url) > 8192:
+        return "", "invalid_url"
     value = raw_url.strip()
     if not value:
         return "", "url_required"
-    if any(char.isspace() for char in value):
+    if not value.isprintable() or "\\" in value or any(char.isspace() for char in value):
         return "", "invalid_url"
     if "://" not in value:
         value = f"https://{value}"
 
-    parsed = urlparse(value)
-    scheme = parsed.scheme.lower()
-    hostname = parsed.hostname or ""
     try:
+        parsed = urlparse(value)
+        scheme = parsed.scheme.lower()
+        hostname = parsed.hostname or ""
         port = parsed.port
     except ValueError:
+        return "", "invalid_url"
+    if parsed.username is not None or parsed.netloc.endswith(":"):
         return "", "invalid_url"
     if port is not None and not 1 <= port <= 65535:
         return "", "invalid_url"
     if scheme not in {"http", "https"} or not hostname or not _is_valid_hostname(hostname.lower()):
         return "", "invalid_url"
 
-    netloc = parsed.netloc
-    if parsed.hostname:
-        host_start = netloc.rfind(parsed.hostname)
-        if host_start >= 0:
-            netloc = f"{netloc[:host_start]}{parsed.hostname.lower()}{netloc[host_start + len(parsed.hostname):]}"
+    netloc = f"[{hostname}]" if ":" in hostname else hostname
+    if port is not None:
+        netloc += f":{port}"
+    if netloc.lower() != parsed.netloc.lower():
+        return "", "invalid_url"
     return urlunparse(parsed._replace(scheme=scheme, netloc=netloc)), ""
 
 
@@ -139,7 +153,23 @@ async def api_v1_monitors(request: Request):
 async def api_v1_create_monitor(request: Request):
     from opencmo import service
 
-    body = await request.json()
+    try:
+        body = await request.json()
+    except (ValueError, RecursionError):
+        body = None
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "Invalid monitor request"}, status_code=400)
+    keywords = body.get("keywords")
+    if (
+        any(not isinstance(body.get(key, ""), str) for key in ("brand", "category", "locale", "job_type"))
+        or ("cron_expr" in body and not is_valid_cron(body["cron_expr"]))
+        or body.get("job_type", "full") not in ("full", "seo", "geo", "community", "github")
+        or (keywords is not None and (
+            not isinstance(keywords, list) or len(keywords) > 100
+            or any(not isinstance(keyword, str) for keyword in keywords)
+        ))
+    ):
+        return JSONResponse({"error": "Invalid monitor request"}, status_code=400)
     url, url_error = _normalize_monitor_url(body.get("url", ""))
     if url_error == "url_required":
         return JSONResponse({"error": "url is required", "error_code": "url_required"}, status_code=400)
@@ -213,12 +243,20 @@ async def api_v1_delete_monitor(monitor_id: int, request: Request):
 async def api_v1_update_monitor(monitor_id: int, request: Request):
     from opencmo import service
     account_id = await get_request_account_id(request)
-    if not await storage.get_scheduled_job(monitor_id, account_id=account_id):
+    job = await storage.get_scheduled_job(monitor_id, account_id=account_id)
+    if not job:
         return JSONResponse({"error": "Not found"}, status_code=404)
 
-    body = await request.json()
+    try:
+        body = await request.json()
+    except (ValueError, RecursionError):
+        body = None
+    if not isinstance(body, dict) or ("enabled" in body and not isinstance(body["enabled"], bool)):
+        return JSONResponse({"error": "Invalid monitor request"}, status_code=400)
     cron_expr = body.get("cron_expr")
     enabled = body.get("enabled")
+    if ("cron_expr" in body or enabled) and not is_valid_cron(body.get("cron_expr", job.get("cron_expr"))):
+        return JSONResponse({"error": "Invalid monitor schedule"}, status_code=400)
     if cron_expr is None and enabled is None:
         return JSONResponse({"error": "Nothing to update"}, status_code=400)
     ok = await service.update_monitor(monitor_id, cron_expr=cron_expr, enabled=enabled)

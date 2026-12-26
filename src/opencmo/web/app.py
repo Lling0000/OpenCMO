@@ -20,6 +20,7 @@ from typing import Optional as _Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -47,6 +48,18 @@ app = FastAPI(title="OpenCMO Dashboard")
 app.mount("/static", StaticFiles(directory=str(_HERE / "static")), name="static")
 logger = logging.getLogger(__name__)
 _AUTH_RATE_BUCKETS: dict[str, list[float]] = {}
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Keep the field diagnostics used by the UI. Encoding input or ctx can
+    # recurse through the request body or expose submitted credentials.
+    detail = [
+        {key: error[key] for key in ("loc", "msg", "type") if key in error}
+        for error in exc.errors()
+    ]
+    return JSONResponse({"detail": detail}, status_code=422)
+
 
 _SEO_PUBLIC_LOCALES = ("en", "zh")
 _HREFLANG_BY_LOCALE = {
@@ -1360,7 +1373,7 @@ _INJECTABLE_KEYS = frozenset({
     "TAVILY_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_AI_API_KEY",
     "PAGESPEED_API_KEY", "GOOGLE_GSC_CREDENTIALS", "GOOGLE_GSC_SITE_URL",
     "MOONSHOT_API_KEY", "DASHSCOPE_API_KEY", "DEEPSEEK_API_KEY",
-    "ZHIPU_API_KEY", "DOUBAO_API_KEY", "CLORO_API_KEY",
+    "ZHIPU_API_KEY", "DOUBAO_API_KEY", "CLORO_API_KEY", "GITHUB_TOKEN",
 })
 
 

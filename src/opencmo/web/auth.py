@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import hmac
-import ipaddress
 import os
 import re
 from urllib.parse import urlparse
 
+import httpx
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from opencmo import storage
+from opencmo.tools.public_fetch import is_public_host
 
 PUBLIC_API_PATHS = frozenset({
     "/api/v1/auth/signup",
@@ -26,7 +27,7 @@ PUBLIC_API_PATHS = frozenset({
     "/api/v1/waitlist",
 })
 
-_PROJECT_API_RE = re.compile(r"^/api/v1/projects/(\d+)(?:/|$)")
+_PROJECT_API_RE = re.compile(r"^/api/v1/projects/([^/]+)(?:/|$)")
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 PROTECTED_DOC_PATHS = frozenset({
@@ -144,7 +145,12 @@ async def reject_cross_account_project(request: Request) -> JSONResponse | None:
     match = _PROJECT_API_RE.match(request.url.path)
     if not match:
         return None
-    project_id = int(match.group(1))
+    # Check the entire path segment before FastAPI coerces it to an integer.
+    # SQLite row IDs are signed 64-bit integers.
+    raw_id = match.group(1)
+    if not re.fullmatch(r"[0-9]{1,19}", raw_id) or not 0 < int(raw_id) < 2**63:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    project_id = int(raw_id)
     account_id = await get_request_account_id(request)
     project = await storage.get_project(project_id, account_id=account_id)
     if not project:
@@ -163,26 +169,6 @@ def csrf_rejection(request: Request) -> JSONResponse | None:
     return JSONResponse({"error": "CSRF check failed", "error_code": "csrf_failed"}, status_code=403)
 
 
-def _host_is_blocked(host: str) -> bool:
-    normalized = host.strip().lower().rstrip(".")
-    if normalized in {"localhost", "0", "0.0.0.0"}:
-        return True
-    if normalized.endswith(".localhost") or normalized.endswith(".local"):
-        return True
-    try:
-        ip = ipaddress.ip_address(normalized)
-    except ValueError:
-        return False
-    return any((
-        ip.is_loopback,
-        ip.is_link_local,
-        ip.is_private,
-        ip.is_multicast,
-        ip.is_reserved,
-        ip.is_unspecified,
-    ))
-
-
 def normalize_external_https_url(value: str, *, field_name: str = "url") -> str:
     """Validate a user-supplied external HTTPS base URL.
 
@@ -193,9 +179,16 @@ def normalize_external_https_url(value: str, *, field_name: str = "url") -> str:
     cleaned = (value or "").strip().rstrip("/")
     if not cleaned:
         return ""
-    parsed = urlparse(cleaned)
+    if not cleaned.isprintable() or "\\" in cleaned or re.match(r"^https://@", cleaned, re.I):
+        raise ValueError(f"{field_name} is invalid")
+    try:
+        parsed = httpx.URL(cleaned)
+    except (httpx.InvalidURL, ValueError) as exc:
+        raise ValueError(f"{field_name} is invalid") from exc
     if parsed.scheme != "https":
         raise ValueError(f"{field_name} must use https")
-    if not parsed.hostname or _host_is_blocked(parsed.hostname):
+    if parsed.userinfo or not is_public_host(parsed.raw_host.decode("ascii")):
         raise ValueError(f"{field_name} host is not allowed")
-    return cleaned
+    if parsed.port is not None and not 1 <= parsed.port <= 65535:
+        raise ValueError(f"{field_name} port is invalid")
+    return str(parsed)

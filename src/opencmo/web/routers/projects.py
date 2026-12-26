@@ -4,13 +4,29 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from opencmo import storage
+from opencmo.storage.approvals import count_pending_approvals
 from opencmo.web.auth import get_request_account_id
 
 router = APIRouter(prefix="/api/v1")
+
+
+async def _require_project(project_id: int, request: Request) -> dict:
+    account_id = await get_request_account_id(request)
+    project = getattr(request.state, "current_project", None)
+    if project and project["id"] == project_id and project["account_id"] == account_id:
+        return project
+    if 0 < project_id < 2**63:
+        project = await storage.get_project(project_id, account_id=account_id)
+        if project:
+            return project
+    raise HTTPException(404, "project_not_found")
+
+
+project_router = APIRouter(prefix="/projects/{project_id}", dependencies=[Depends(_require_project)])
 
 
 def _parse_timestamp(value: str | None) -> datetime | None:
@@ -58,16 +74,12 @@ async def api_v1_projects(request: Request):
     return JSONResponse(await service.get_status_summary(account_id=account_id))
 
 
-@router.get("/projects/{project_id}")
-async def api_v1_project(project_id: int, request: Request):
-    account_id = await get_request_account_id(request)
-    project = await storage.get_project(project_id, account_id=account_id)
-    if not project:
-        return JSONResponse({"error": "Not found"}, status_code=404)
+@project_router.get("")
+async def api_v1_project(project: dict = Depends(_require_project)):
     return JSONResponse(project)
 
 
-@router.delete("/projects/{project_id}")
+@project_router.delete("")
 async def api_v1_delete_project(project_id: int, request: Request):
     account_id = await get_request_account_id(request)
     # Stop graph expansion if any
@@ -78,7 +90,7 @@ async def api_v1_delete_project(project_id: int, request: Request):
     return JSONResponse({"ok": True})
 
 
-@router.post("/projects/{project_id}/pause")
+@project_router.post("/pause")
 async def api_v1_pause_project(project_id: int, request: Request):
     account_id = await get_request_account_id(request)
     # 1. Pause scheduled jobs
@@ -98,10 +110,17 @@ async def api_v1_pause_project(project_id: int, request: Request):
     return JSONResponse({"ok": True, "status": "paused"})
 
 
-@router.post("/projects/{project_id}/resume")
+@project_router.post("/resume")
 async def api_v1_resume_project(project_id: int, request: Request):
     account_id = await get_request_account_id(request)
-    # 1. Resume scheduled jobs
+    from opencmo.web.routers.graph import api_v1_expansion_start
+    response = await api_v1_expansion_start(project_id)
+    if response.status_code == 409:
+        # The existing worker may still be finishing a wave after pause.
+        await storage.update_expansion(project_id, desired_state="running")
+    elif response.status_code >= 400:
+        return response
+
     jobs = await storage.list_scheduled_jobs(account_id=account_id)
     from opencmo.scheduler import sync_job_record
     for job in jobs:
@@ -109,10 +128,6 @@ async def api_v1_resume_project(project_id: int, request: Request):
             await storage.update_scheduled_job(job["id"], enabled=True)
             job["enabled"] = True
             sync_job_record(job)
-
-    # 2. Resume graph expansion
-    from opencmo.web.routers.graph import api_v1_expansion_start
-    await api_v1_expansion_start(project_id)
 
     return JSONResponse({"ok": True, "status": "running"})
 
@@ -165,7 +180,7 @@ async def api_v1_overview(request: Request):
     # Sort campaigns by created_at descending
     recent_campaigns.sort(key=lambda c: c.get("created_at", ""), reverse=True)
 
-    pending_approvals = len(await storage.list_approvals(status="pending", limit=200))
+    pending_approvals = await count_pending_approvals(account_id)
 
     return JSONResponse({
         "project_count": len(projects),
@@ -182,14 +197,13 @@ async def api_v1_overview(request: Request):
     })
 
 
-@router.get("/projects/{project_id}/summary")
-async def api_v1_project_summary(project_id: int, request: Request, locale: str | None = None):
+@project_router.get("/summary")
+async def api_v1_project_summary(
+    project_id: int, request: Request, locale: str | None = None, project: dict = Depends(_require_project),
+):
     account_id = await get_request_account_id(request)
-    project = await storage.get_project(project_id, account_id=account_id)
-    if not project:
-        return JSONResponse({"error": "Not found"}, status_code=404)
 
-    jobs = await storage.list_scheduled_jobs()
+    jobs = await storage.list_scheduled_jobs(account_id=account_id)
     project_jobs = [j for j in jobs if j["project_id"] == project_id]
     is_paused = len(project_jobs) > 0 and all(not j["enabled"] for j in project_jobs)
 
@@ -199,9 +213,7 @@ async def api_v1_project_summary(project_id: int, request: Request, locale: str 
     latest_reports = await storage.get_latest_reports(project_id, locale=locale or "zh")
     keyword_count = len(await storage.list_tracked_keywords(project_id))
     competitor_count = len(await storage.list_competitors(project_id))
-    pending_approvals = len(
-        [item for item in await storage.list_approvals(status="pending", limit=200) if item.get("project_id") == project_id]
-    )
+    pending_approvals = await count_pending_approvals(account_id, project_id)
     blog_drafts_count = await storage.count_blog_drafts(project_id)
     return JSONResponse({
         "project": project,
@@ -217,12 +229,9 @@ async def api_v1_project_summary(project_id: int, request: Request, locale: str 
     })
 
 
-@router.get("/projects/{project_id}/next-actions")
+@project_router.get("/next-actions")
 async def api_v1_next_actions(project_id: int):
     """Synthesize cross-signal next best actions from latest scan data."""
-    project = await storage.get_project(project_id)
-    if not project:
-        return JSONResponse({"error": "Not found"}, status_code=404)
 
     latest = await storage.get_latest_scans(project_id)
     actions: list[dict] = []
@@ -315,12 +324,12 @@ async def api_v1_next_actions(project_id: int):
 # --- Scan data endpoints ---
 
 
-@router.get("/projects/{project_id}/seo/history")
+@project_router.get("/seo/history")
 async def api_v1_seo_history(project_id: int):
     return JSONResponse(await storage.get_seo_history(project_id))
 
 
-@router.get("/projects/{project_id}/seo/chart")
+@project_router.get("/seo/chart")
 async def api_v1_seo_chart(project_id: int):
     history = await storage.get_seo_history(project_id, limit=30)
     history.reverse()
@@ -344,12 +353,12 @@ async def api_v1_seo_chart(project_id: int):
     })
 
 
-@router.get("/projects/{project_id}/geo/history")
+@project_router.get("/geo/history")
 async def api_v1_geo_history(project_id: int):
     return JSONResponse(await storage.get_geo_history(project_id))
 
 
-@router.get("/projects/{project_id}/geo/chart")
+@project_router.get("/geo/chart")
 async def api_v1_geo_chart(project_id: int):
     import json as _json
 
@@ -381,19 +390,18 @@ async def api_v1_geo_chart(project_id: int):
     })
 
 
-@router.post("/projects/{project_id}/geo/ask")
-async def api_v1_geo_ask(project_id: int, request: Request):
+@project_router.post("/geo/ask")
+async def api_v1_geo_ask(request: Request, project: dict = Depends(_require_project)):
     """Ad-hoc GEO query — run user input across selected AI engines."""
-    project = await storage.get_project(project_id)
-    if not project:
-        return JSONResponse({"error": "Project not found"}, status_code=404)
 
     try:
         body = await request.json()
-    except Exception:
+    except (ValueError, RecursionError):
         return JSONResponse({"error": "Invalid JSON body"}, status_code=400)
 
-    query = (body.get("query") or "").strip()
+    if not isinstance(body, dict) or not isinstance(body.get("query"), str):
+        return JSONResponse({"error": "query must be a string"}, status_code=400)
+    query = body["query"].strip()
     if not query:
         return JSONResponse({"error": "query is required"}, status_code=400)
     if len(query) > 500:
@@ -429,28 +437,29 @@ async def api_v1_geo_ask(project_id: int, request: Request):
             platform_names=platforms,
             aliases=project.get("aliases") or [],
         )
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
+    except ValueError:
+        return JSONResponse({"error": "Unknown platforms"}, status_code=400)
 
-    return JSONResponse(asdict(response))
+    result = asdict(response)
+    for row in result["results"]:
+        if row.get("error"):
+            row["error"] = "Provider unavailable"
+    return JSONResponse(result)
 
 
-@router.get("/projects/{project_id}/geo/platforms")
+@project_router.get("/geo/platforms")
 async def api_v1_geo_platforms(project_id: int):
     """Return platform availability snapshot for the ask UI."""
-    project = await storage.get_project(project_id)
-    if not project:
-        return JSONResponse({"error": "Project not found"}, status_code=404)
     from opencmo.tools.geo_ask import list_available_platforms
     return JSONResponse({"platforms": list_available_platforms()})
 
 
-@router.get("/projects/{project_id}/community/history")
+@project_router.get("/community/history")
 async def api_v1_community_history(project_id: int):
     return JSONResponse(await storage.get_community_history(project_id))
 
 
-@router.get("/projects/{project_id}/community/discussions")
+@project_router.get("/community/discussions")
 async def api_v1_community_discussions(project_id: int):
     discussions = await storage.get_tracked_discussions(project_id)
     history = await storage.get_community_history(project_id, limit=1)
@@ -528,7 +537,7 @@ async def api_v1_community_discussions(project_id: int):
     return JSONResponse(enriched)
 
 
-@router.get("/projects/{project_id}/community/chart")
+@project_router.get("/community/chart")
 async def api_v1_community_chart(project_id: int):
     history = await storage.get_community_history(project_id, limit=30)
     history.reverse()
@@ -544,12 +553,12 @@ async def api_v1_community_chart(project_id: int):
     })
 
 
-@router.get("/projects/{project_id}/serp/latest")
+@project_router.get("/serp/latest")
 async def api_v1_serp_latest(project_id: int):
     return JSONResponse(await storage.get_all_serp_latest(project_id))
 
 
-@router.get("/projects/{project_id}/serp/chart")
+@project_router.get("/serp/chart")
 async def api_v1_serp_chart(project_id: int):
     keywords = await storage.list_tracked_keywords(project_id)
     result: dict = {"labels": [], "keywords": [], "positions": {}}
@@ -571,3 +580,6 @@ async def api_v1_serp_chart(project_id: int):
         date_map = {h["checked_at"][:10]: h["position"] for h in history if not h.get("error")}
         result["positions"][kw["keyword"]] = [date_map.get(d) for d in labels]
     return JSONResponse(result)
+
+
+router.include_router(project_router)

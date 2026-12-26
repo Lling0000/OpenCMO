@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from opencmo import storage
+from opencmo.storage.approvals import count_pending_approvals
 
 
 async def _sync_runtime_job(job_id: int) -> None:
@@ -181,9 +182,8 @@ async def get_status_summary(account_id: int | None = None) -> list[dict]:
         latest = await storage.get_latest_scans(p["id"])
         latest_monitoring = await storage.get_latest_monitoring_summary(p["id"])
         latest_reports = await storage.get_latest_reports(p["id"])
-        pending_approvals = len(
-            [item for item in await storage.list_approvals(status="pending", limit=200) if item.get("project_id") == p["id"]]
-        )
+        owner_id = account_id if account_id is not None else p["account_id"]
+        pending_approvals = await count_pending_approvals(owner_id, p["id"])
         result.append({
             **p,
             "latest": latest,

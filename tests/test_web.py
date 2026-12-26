@@ -23,6 +23,7 @@ from opencmo import llm
 from opencmo.web import app as app_module
 from opencmo.web import chat_sessions, task_registry
 from opencmo.web.app import app, byok_middleware
+from opencmo.web.auth import normalize_external_https_url
 
 
 @pytest.fixture
@@ -127,6 +128,42 @@ def test_api_v1_routes_accessible_without_token_in_dev(client):
     assert resp.status_code == 200
 
 
+@pytest.mark.parametrize("method,route,field", [
+    ("POST", "github-discover", "seed_username"),
+    ("PATCH", "github-leads/alice/status", "status"),
+    ("POST", "github-leads/generate-outreach", "logins"),
+    ("POST", "knowledge/search", "query"),
+])
+def test_validation_errors_do_not_serialize_nested_input(client, method, route, field):
+    pid = _seed_project()
+    # Older JSON decoders hit their own recursion limit before validation.
+    def payload(depth):
+        nested = b'{"a":' * depth + b'"private value"' + b'}' * depth
+        return b'{"' + field.encode() + b'":' + nested + b'}'
+
+    body = payload(2000)
+    try:
+        json.loads(body)
+    except RecursionError:
+        body = payload(800)
+    response = client.request(
+        method, f"/api/v1/projects/{pid}/{route}",
+        content=body, headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert "private value" not in response.text
+    issue, = response.json()["detail"]
+    assert set(issue) == {"type", "loc", "msg"}
+    assert issue["loc"] == ["body", field]
+
+
+def test_validation_errors_omit_credentials_from_missing_field_errors(client):
+    response = client.post("/api/v1/auth/signup", json={"password": "private value"})
+    assert response.status_code == 422
+    assert "private value" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "email"]
+
+
 def test_api_v1_workspace_requires_token_when_configured(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENCMO_WEB_TOKEN", "test-token")
     db_path = tmp_path / "test.db"
@@ -192,6 +229,47 @@ def test_legacy_workspace_routes_require_token_when_configured(tmp_path, monkeyp
                 resp = test_client.get(path)
                 assert resp.status_code == 401, path
                 assert resp.json()["error_code"] == "auth_required"
+
+
+@pytest.mark.parametrize("url", [
+    "https://127。0。0。1:8443", "https://localhost。", "https://api。local/", "https://100.100.100.200",
+    "https://[fec0::1]", "https://[64:ff9b::169.254.169.254]", "https://[64:ff9b:1::1]",
+    "https://127.1", "https://0x7f000001", "https://2130706433", "https://0177.0.0.1",
+    "https://example.org:bad", "https://example.org:65536", "https://user@example.org",
+    "https://[::1]", "http://api.example.org/v1",
+])
+def test_external_provider_rejects_invalid_or_nonpublic_endpoints(url, monkeypatch):
+    monkeypatch.setenv("OPENCMO_ALLOW_LOOPBACK_MONITORS", "1")
+    with pytest.raises(ValueError):
+        normalize_external_https_url(url)
+
+
+@pytest.mark.parametrize("url,expected", [
+    ("", ""),
+    (" https://api.example.org/v1/ ", "https://api.example.org/v1"),
+    ("https://bücher。example:8443/v1", "https://xn--bcher-kva.example:8443/v1"),
+    ("https://[2606:4700:4700::1111]/v1", "https://[2606:4700:4700::1111]/v1"),
+    ("https://8.8.8.8:9443/api", "https://8.8.8.8:9443/api"),
+])
+def test_external_provider_keeps_public_https_endpoints(url, expected):
+    assert normalize_external_https_url(url) == expected
+
+
+@pytest.mark.asyncio
+async def test_byok_filters_private_base_url_and_preserves_local_env(monkeypatch):
+    local = "http://localhost:11434/v1"
+    monkeypatch.setenv("OPENAI_BASE_URL", local)
+    keys = {"OPENAI_BASE_URL": "https://127。0。0。1:8443", "OPENCMO_MODEL_DEFAULT": "fixture"}
+    encoded = base64.b64encode(json.dumps(keys).encode())
+    request = Request({"type": "http", "headers": [(b"x-user-keys", encoded)]})
+
+    async def call_next(request):
+        assert llm.get_request_keys() == {"OPENCMO_MODEL_DEFAULT": "fixture"}
+        assert llm.get_key("OPENAI_BASE_URL") == local
+        return JSONResponse({"ok": True})
+
+    await byok_middleware(request, call_next)
+    assert llm.get_request_keys() == {}
 
 
 def test_settings_protected_and_rejects_private_base_url(tmp_path, monkeypatch):
@@ -945,7 +1023,8 @@ def test_api_v1_monitors_create_rejects_invalid_hostname_and_ports(client, url):
     assert resp.json()["error_code"] == "invalid_url"
 
 
-def test_api_v1_monitors_create_allows_localhost_with_port(client):
+def test_api_v1_monitors_create_allows_localhost_with_port(client, monkeypatch):
+    monkeypatch.setenv("OPENCMO_ALLOW_LOOPBACK_MONITORS", "1")
     resp = client.post("/api/v1/monitors", json={"url": "http://localhost:3000"})
     assert resp.status_code == 201
     data = resp.json()

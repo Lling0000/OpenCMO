@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 
 from opencmo import storage
 from opencmo.tools.browser_pool import browser_slot
@@ -34,6 +35,34 @@ def _require_apscheduler():
 def is_scheduler_available() -> bool:
     """Return whether APScheduler is installed in this environment."""
     return _HAS_APSCHEDULER
+
+
+def is_valid_cron(expr: object) -> bool:
+    """Validate before saving, even when the runtime scheduler is disabled."""
+    if not isinstance(expr, str) or len(expr) > 512 or len(expr.split()) != 5:
+        return False
+    if _HAS_APSCHEDULER:
+        try:
+            CronTrigger.from_crontab(expr)
+        except (ValueError, TypeError, OverflowError):
+            return False
+        return True
+
+    # Without APScheduler admit a conservative subset of its numeric grammar.
+    bounds = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 6))
+    for field, (low, high) in zip(expr.split(), bounds):
+        for item in field.split(","):
+            match = re.fullmatch(r"(\*|[0-9]+)(?:-([0-9]+))?(?:/([0-9]+))?", item)
+            if not match:
+                return False
+            start, end, step = match.groups()
+            if start == "*" and end:
+                return False
+            first = low if start == "*" else int(start)
+            last = int(end) if end else high
+            if not low <= first <= last <= high or (step and not 1 <= int(step) <= last - first):
+                return False
+    return True
 
 
 def is_scheduler_enabled() -> bool:
@@ -481,7 +510,12 @@ def sync_job_record(job: dict) -> bool:
             scheduler.remove_job(job_key)
         return True
 
-    trigger = CronTrigger.from_crontab(job["cron_expr"])
+    try:
+        trigger = CronTrigger.from_crontab(job["cron_expr"])
+    except (ValueError, TypeError, OverflowError, AttributeError):
+        # Older versions could persist an invalid schedule. Allow repair via PATCH.
+        logger.warning("Skipping invalid cron for scheduled job %s", job["id"])
+        return False
     scheduler.add_job(
         run_scheduled_scan,
         trigger=trigger,
@@ -517,8 +551,8 @@ async def load_jobs_from_db():
     for job in jobs:
         if not job["enabled"]:
             continue
-        sync_job_record(job)
-        enabled_jobs += 1
+        if sync_job_record(job):
+            enabled_jobs += 1
     return enabled_jobs
 
 

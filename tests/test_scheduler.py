@@ -14,6 +14,8 @@ from opencmo.scheduler import run_scheduled_scan
 class _FakeCronTrigger:
     @classmethod
     def from_crontab(cls, expr):
+        if expr == "invalid":
+            raise ValueError("Invalid cron")
         return {"expr": expr}
 
 
@@ -83,7 +85,7 @@ async def test_job_crud(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_load_jobs_from_db_only_schedules_enabled_jobs(tmp_path):
+async def test_load_jobs_from_db_only_schedules_valid_enabled_jobs(tmp_path):
     db_path = tmp_path / "test.db"
     fake_scheduler = _FakeScheduler()
 
@@ -93,14 +95,27 @@ async def test_load_jobs_from_db_only_schedules_enabled_jobs(tmp_path):
          patch.object(scheduler_module, "CronTrigger", _FakeCronTrigger, create=True):
         pid = await storage.ensure_project("Sched", "https://sched.com", "testing")
         enabled_id = await storage.add_scheduled_job(pid, "full", "0 9 * * *")
+        invalid_id = await storage.add_scheduled_job(pid, "geo", cron_expr="invalid")
+        other_id = await storage.add_scheduled_job(pid, "community", cron_expr="0 12 * * *")
         disabled_id = await storage.add_scheduled_job(pid, "seo", "0 10 * * *")
         await storage.update_scheduled_job(disabled_id, enabled=False)
 
         loaded = await scheduler_module.load_jobs_from_db()
 
-        assert loaded == 1
+        assert loaded == 2
+        assert fake_scheduler.get_job(f"opencmo_job_{invalid_id}") is None
+        assert fake_scheduler.get_job(f"opencmo_job_{other_id}") is not None
         assert fake_scheduler.get_job(f"opencmo_job_{enabled_id}") is not None
         assert fake_scheduler.get_job(f"opencmo_job_{disabled_id}") is None
+
+
+@pytest.mark.parametrize("expr", [
+    "invalid", "0 0 * * 7", "0 24 * * *", "*/0 * * * *", "0 0 0 * *", "0 0 * 13 *", "0 0 * * 4-1",
+])
+def test_cron_without_apscheduler(monkeypatch, expr):
+    monkeypatch.setattr(scheduler_module, "_HAS_APSCHEDULER", False)
+    assert not scheduler_module.is_valid_cron(expr)
+    assert scheduler_module.is_valid_cron("*/15 9,12 * * 0-4")
 
 
 @pytest.mark.asyncio
