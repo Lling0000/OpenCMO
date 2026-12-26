@@ -7,12 +7,12 @@ self-contained, fact-rich, and structurally clear.
 
 from __future__ import annotations
 
-import logging
 import re
 
 from agents import function_tool
 
-logger = logging.getLogger(__name__)
+from opencmo.tools.public_fetch import fetch_public_text
+from opencmo.tools.site_audit import _extract_shell, _origin, _PageMeta
 
 # --------------------------------------------------------------------------
 # Scoring weights
@@ -34,7 +34,7 @@ _CLAIM_RE = re.compile(
 )
 _PRONOUN_RE = re.compile(r"\b(it|this|that|these|those|they|them|he|she|its)\b", re.I)
 _NAMED_ENTITY_RE = re.compile(r"\b[A-Z][a-z]+(?:\s[A-Z][a-z]+)+\b")
-_STAT_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?%|\$\d+|\d{4}\b|\d+(?:\.\d+)?\s*(?:x|times|percent|million|billion|users|customers)")
+_STAT_NUMBER_RE = re.compile(r"(?<!\d)\d+(?:\.\d+)?%|\$\d+|\d{4}\b|(?<!\d)\d+(?:\.\d+)?\s*(?:x|times|percent|million|billion|users|customers)")
 _LIST_RE = re.compile(r"^[\s]*(?:\d+[\.\):]|[-*•])\s", re.M)
 _ORIGINAL_RE = re.compile(
     r"\b(our research|we found|our data|case study|our analysis|we tested|"
@@ -145,7 +145,7 @@ def _score_statistical_density(text: str) -> float:
     score = min(stats * 15, 60)
 
     # Percentage mentions
-    pct_count = len(re.findall(r'\d+(?:\.\d+)?%', text))
+    pct_count = len(re.findall(r'(?<!\d)\d+(?:\.\d+)?%', text))
     score += min(pct_count * 10, 20)
 
     # Year references (2020-2030)
@@ -259,13 +259,26 @@ def _split_markdown_blocks(markdown: str) -> list[tuple[str | None, str]]:
 
 
 async def _citability_impl(url: str) -> dict:
-    """Core implementation — returns structured dict."""
-    from opencmo.tools.crawl import fetch_url_content
-
+    """Score page text without running a local browser."""
+    url = url.strip()
+    if not _origin(url):
+        return {"error": "Invalid page URL", "url": "", "avg_score": 0, "blocks": []}
     try:
-        content, _source = await fetch_url_content(url, max_chars=50000)
-    except Exception as exc:
-        return {"error": str(exc), "url": url, "avg_score": 0, "blocks": []}
+        response = await fetch_public_text(url)
+        kind = response.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if response.status_code != 200 or kind not in {
+            "", "text/html", "application/xhtml+xml", "text/plain", "text/markdown",
+        }:
+            return {"error": "No usable content found", "url": url, "avg_score": 0, "blocks": []}
+        content = response.text
+        if kind in {"text/html", "application/xhtml+xml"} or content.lstrip().startswith("<"):
+            parser = _PageMeta(str(response.url))
+            parser.feed(content)
+            parser.close()
+            content = await _extract_shell(parser) or "".join(parser.markdown)
+        content = content[:50000]
+    except Exception:
+        return {"error": "Could not read page", "url": url, "avg_score": 0, "blocks": []}
 
     if not content or len(content.strip()) < 100:
         return {"error": "No usable content found", "url": url, "avg_score": 0, "blocks": []}

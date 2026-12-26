@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from agents import function_tool
 
 from opencmo.tools.public_fetch import FETCH_TIMEOUT, fetch_public_text
+from opencmo.tools.site_audit import _origin
 
 logger = logging.getLogger(__name__)
 
@@ -58,17 +59,26 @@ _CRAWLER_LABELS = {
 def _split_robots_blocks(robots_text: str) -> dict[str, list[str]]:
     """Map lowercase user-agent → its directive lines for granular reporting."""
     blocks: dict[str, list[str]] = {}
-    current: list[str] | None = None
-    for raw in robots_text.splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            current = None
+    known_agents = {c.lower() for c in AI_CRAWLERS} | {"*"}
+    agents: set[str] = set()
+    has_rules = False
+    for raw in robots_text.lstrip("\ufeff").splitlines():
+        name, sep, value = raw.split("#", 1)[0].partition(":")
+        name, value = name.lower().strip(), value.strip()
+        if not sep:
             continue
-        if line.lower().startswith("user-agent:"):
-            ua = line.split(":", 1)[1].strip()
-            current = blocks.setdefault(ua.lower(), [])
-        elif current is not None:
-            current.append(line)
+        if name == "user-agent" and value:
+            if has_rules:
+                agents.clear()
+                has_rules = False
+            agent = value.lower()
+            if agent in known_agents:
+                agents.add(agent)
+                blocks.setdefault(agent, [])
+        elif name in {"allow", "disallow"}:
+            has_rules = True
+            for agent in agents:
+                blocks[agent].append(f"{name.title()}: {value}")
     return blocks
 
 
@@ -88,16 +98,16 @@ def _parse_robots_for_crawlers(robots_text: str) -> dict[str, dict]:
       BLOCKED_BY_WILDCARD — no explicit block; wildcard '*' denies root
       NOT_MENTIONED      — no explicit block; root fetchable
     """
-    rp = _build_robots_parser(robots_text)
     blocks = _split_robots_blocks(robots_text)
 
     results: dict[str, dict] = {}
+    parsers = {key: _build_robots_parser("\n".join(["User-agent: *", *rules])) for key, rules in blocks.items()}
     for crawler in AI_CRAWLERS:
         label = _CRAWLER_LABELS.get(crawler, crawler)
         block_lines = blocks.get(crawler.lower())
         has_block = block_lines is not None
-        # can_fetch handles longest-match Allow/Disallow per RFC 9309
-        can_root = rp.can_fetch(crawler, "/")
+        rp = parsers.get(crawler.lower(), parsers.get("*"))
+        can_root = rp is None or rp.can_fetch(crawler, "/")
 
         partial_disallow = False
         if has_block:
@@ -128,14 +138,24 @@ def _parse_robots_for_crawlers(robots_text: str) -> dict[str, dict]:
         results[crawler] = {
             "label": label,
             "status": status,
-            "directive": directive,
+            "directive": directive[:300],
         }
     return results
 
 
+def _llms_status(status: int, text: str) -> bool | None:
+    if status in {204, 404, 410}:
+        return False
+    if status != 200:
+        return None
+    return len(text.strip()) > 10 and not text.lstrip().startswith("<") and "\x00" not in text
+
+
 async def _ai_crawler_impl(url: str) -> dict:
     """Core implementation — returns structured dict for storage and formatting."""
-    origin = f"{urlparse(url).scheme or 'https'}://{urlparse(url).netloc}"
+    url = url.strip()
+    valid = _origin(url) is not None
+    origin = f"{urlparse(url).scheme}://{urlparse(url).netloc}" if valid else ""
     robots_url = f"{origin}/robots.txt"
     llms_url = f"{origin}/llms.txt"
 
@@ -147,11 +167,22 @@ async def _ai_crawler_impl(url: str) -> dict:
     deadline = time.monotonic() + FETCH_TIMEOUT
     # Fetch robots.txt
     try:
+        if not valid:
+            raise ValueError("Invalid site URL")
         resp = await fetch_public_text(robots_url, deadline=deadline)
-        if resp.status_code == 200 and resp.text.strip():
-            robots_found = True
+        text = resp.text.lstrip("\ufeff").strip()
+        if resp.status_code == 200 and "\x00" in text:
+            raise ValueError("Invalid robots.txt")
+        directives = "\n".join(line.partition("#")[0] for line in text.splitlines()).strip()
+        if resp.status_code == 200 and directives:
+            if directives.startswith("<") or not any(
+                line.partition(":")[0].strip().lower() in {"user-agent", "sitemap"} and line.partition(":")[2].strip()
+                for line in directives.splitlines()
+            ):
+                raise ValueError("Invalid robots.txt")
             crawler_results = _parse_robots_for_crawlers(resp.text)
-        else:
+            robots_found = True
+        elif resp.status_code in {200, 204, 404, 410}:
             robots_found = False
             # No robots.txt = all crawlers allowed by default
             for crawler in AI_CRAWLERS:
@@ -160,21 +191,24 @@ async def _ai_crawler_impl(url: str) -> dict:
                     "status": "ALLOWED_BY_DEFAULT",
                     "directive": "No robots.txt found",
                 }
+        else:
+            raise ValueError("robots.txt unavailable")
     except Exception as exc:
-        logger.warning("Failed to fetch robots.txt for %s: %s", url, exc)
+        logger.warning("Failed to check robots.txt (%s)", type(exc).__name__)
         for crawler in AI_CRAWLERS:
             crawler_results[crawler] = {
                 "label": _CRAWLER_LABELS.get(crawler, crawler),
                 "status": "UNKNOWN",
-                "directive": f"Error: {exc}",
+                "directive": "Could not check robots.txt",
             }
 
     # Fetch llms.txt
     try:
-        resp = await fetch_public_text(llms_url, deadline=deadline)
-        llms_found = resp.status_code == 200 and len(resp.text.strip()) > 10
-        if llms_found:
-            llms_content = resp.text[:2000]
+        if valid:
+            resp = await fetch_public_text(llms_url, deadline=deadline)
+            llms_found = _llms_status(resp.status_code, resp.text)
+            if llms_found:
+                llms_content = resp.text[:2000]
     except Exception:
         llms_found = None
 
@@ -182,7 +216,8 @@ async def _ai_crawler_impl(url: str) -> dict:
     partial = sum(1 for v in crawler_results.values() if v["status"] == "PARTIALLY_BLOCKED")
 
     return {
-        "url": url,
+        **({} if valid else {"error": "Invalid site URL"}),
+        "url": url if valid else "",
         "robots_found": robots_found,
         "crawler_results": crawler_results,
         "blocked_count": blocked,
@@ -195,6 +230,8 @@ async def _ai_crawler_impl(url: str) -> dict:
 
 def _format_report(data: dict) -> str:
     """Format the crawler check result as markdown."""
+    if data.get("error"):
+        return f"AI crawler check failed: {data['error']}"
     lines = [f"## AI Crawler Access Report — {data['url']}\n"]
 
     blocked = data["blocked_count"]
@@ -202,7 +239,10 @@ def _format_report(data: dict) -> str:
     total = data["total_crawlers"]
     allowed = total - blocked - partial
 
-    if blocked == 0:
+    unknown = any(r["status"] == "UNKNOWN" for r in data["crawler_results"].values())
+    if unknown:
+        lines.append("**Could not determine AI crawler access.**\n")
+    elif blocked == partial == 0:
         lines.append(f"**All {total} AI crawlers can access this site.** Great for AI visibility.\n")
     elif blocked >= total * 0.5:
         lines.append(f"**WARNING: {blocked}/{total} AI crawlers are BLOCKED.** This severely limits AI search visibility.\n")
@@ -240,9 +280,9 @@ def _format_report(data: dict) -> str:
     lines.append("\n### Recommendations\n")
     if blocked > 0:
         lines.append("- **Unblock critical AI crawlers** — GPTBot, ClaudeBot, and PerplexityBot should be allowed for maximum AI visibility.")
-    if not data["has_llms_txt"]:
+    if data["has_llms_txt"] is False:
         lines.append("- **Create an llms.txt file** — This emerging standard (<5% adoption) helps AI systems understand your site. Use `generate_llmstxt` to create one.")
-    if blocked == 0 and data["has_llms_txt"]:
+    if not unknown and blocked == partial == 0 and data["has_llms_txt"]:
         lines.append("- Your AI crawler configuration is excellent. No changes needed.")
 
     return "\n".join(lines)
@@ -258,14 +298,21 @@ async def check_ai_crawler_access(url: str) -> str:
 @function_tool
 async def check_llms_txt(url: str) -> str:
     """Check if a website has an /llms.txt file and return its content."""
-    origin = f"{urlparse(url).scheme or 'https'}://{urlparse(url).netloc}"
+    url = url.strip()
+    if not _origin(url):
+        return "Error checking llms.txt: Invalid site URL"
+    origin = f"{urlparse(url).scheme}://{urlparse(url).netloc}"
     llms_url = f"{origin}/llms.txt"
 
     deadline = time.monotonic() + FETCH_TIMEOUT
     try:
         resp = await fetch_public_text(llms_url, deadline=deadline)
-        if resp.status_code == 200 and len(resp.text.strip()) > 10:
+        found = _llms_status(resp.status_code, resp.text)
+        if found is None:
+            return "Error checking llms.txt: request failed"
+        if found:
             return f"## llms.txt Found\n\n```\n{resp.text[:3000]}\n```"
         return f"## llms.txt Not Found\n\nNo llms.txt file at `{llms_url}`. Consider creating one to guide AI crawlers."
     except Exception as exc:
-        return f"Error checking llms.txt: {exc}"
+        reason = "private_url_not_allowed" if str(exc) == "private_url_not_allowed" else "connection failed"
+        return f"Error checking llms.txt: {reason}"

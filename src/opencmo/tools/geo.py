@@ -5,6 +5,7 @@ from agents import function_tool
 
 from opencmo.tools.geo_providers import (
     GEO_PROVIDER_REGISTRY,
+    GeoAggregatedResult,
     GeoProviderResult,
     compute_share_of_voice,
     get_enabled_providers,
@@ -16,8 +17,9 @@ from opencmo.tools.geo_providers import (
 async def _resolve_brand_context(brand_name: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
     """Look up project-defined aliases and competitors. Empty if no/ambiguous project."""
     try:
-        from opencmo import storage
-        matches = await storage.find_projects_by_brand(brand_name)
+        from opencmo import llm, storage
+        account_id = llm.get_current_account_id() or await storage.get_admin_account_id()
+        matches = await storage.find_projects_by_brand(brand_name, account_id=account_id)
         if len(matches) != 1:
             return [], []
         project = matches[0]
@@ -46,6 +48,9 @@ async def scan_geo_visibility(brand_name: str, category: str) -> str:
         brand_name: The brand or product name to search for.
         category: The product category (e.g., "web scraping", "project management").
     """
+    brand_name, category = brand_name.strip(), category.strip()
+    if not brand_name or not category:
+        return "Brand name and category are required."
     enabled_providers = get_enabled_providers()
     disabled_providers = [p for p in GEO_PROVIDER_REGISTRY if not p.is_enabled]
 
@@ -72,12 +77,25 @@ async def _run_scan(
     brand_aliases: list[str] | None = None,
     competitors: list[tuple[str, list[str]]] | None = None,
 ) -> str:
+    brand_name, category = brand_name.strip(), category.strip()
+    if not brand_name or not category:
+        return "Brand name and category are required."
     # Run all enabled providers concurrently. Crawl providers self-serialize
     # via browser_slot; LLM providers each hit a different vendor endpoint.
     # asyncio.create_task() copies the contextvar (alias setup) into each branch.
     async def _check_one(provider):
         try:
-            agg = await provider.check_visibility_multi(brand_name, category)
+            agg = await asyncio.wait_for(provider.check_visibility_multi(brand_name, category), timeout=180)
+            if not isinstance(agg, GeoAggregatedResult):
+                return provider.name, None, None
+            position = agg.best_position_pct
+            if position is not None and (type(position) not in (float, int) or not 0 <= position <= 100):
+                return provider.name, None, None
+            if not isinstance(agg.per_query_results, list) or any(
+                not isinstance(row, GeoProviderResult) or not isinstance(row.content_snippet, str)
+                for row in agg.per_query_results
+            ):
+                return provider.name, None, None
             return provider.name, agg, None
         except Exception as exc:
             return provider.name, None, exc
@@ -95,7 +113,7 @@ async def _run_scan(
                 mention_count=agg.total_mention_count,
                 position_pct=agg.best_position_pct,
                 content_snippet="",  # snippets are in per_query_results
-                error=agg.error,
+                error="Provider request failed" if agg.error else None,
             )
         else:
             flat_results[name] = GeoProviderResult(
@@ -104,7 +122,7 @@ async def _run_scan(
                 mention_count=0,
                 position_pct=None,
                 content_snippet="",
-                error=str(exc) if exc else "no result",
+                error="Provider timed out" if isinstance(exc, asyncio.TimeoutError) else "Provider unavailable",
                 source_status="error",
             )
 
@@ -144,18 +162,21 @@ async def _run_scan(
         for name, agg in aggregated_results.items():
             parts = []
             for qr in agg.per_query_results:
-                if qr.content_snippet:
-                    parts.append(qr.content_snippet)
+                if qr.content_snippet and qr.source_status == "ok":
+                    parts.append(qr.content_snippet[:3000])
             if parts:
                 sentiment_snippets[name] = "\n".join(parts)
 
         if sentiment_snippets:
-            signal = await analyze_geo_sentiment(brand_name, sentiment_snippets)
-            sentiment_score = signal.score
-            sentiment_label = signal.label
-            sentiment_reasoning = signal.reasoning
-    except Exception as exc:
-        sentiment_reasoning = f"Sentiment analysis unavailable: {exc}"
+            signal = await asyncio.wait_for(analyze_geo_sentiment(brand_name, sentiment_snippets), timeout=60)
+            # The sentiment adapter can return an unavailable signal whose
+            # reasoning contains a raw provider exception.
+            if type(signal.score) is int and 0 <= signal.score <= 30:
+                sentiment_score = signal.score
+                sentiment_label = signal.label
+                sentiment_reasoning = signal.reasoning
+    except Exception:
+        pass  # Keep the unavailable fallback without exposing provider errors.
 
     if crawl_success_rate == 0.0:
         geo_score = None
@@ -169,7 +190,7 @@ async def _run_scan(
         for agg in aggregated_results.values():
             for qr in agg.per_query_results:
                 if qr.content_snippet and qr.source_status == "ok":
-                    sov_snippets.append(qr.content_snippet)
+                    sov_snippets.append(qr.content_snippet[:3000])
         sov = compute_share_of_voice(sov_snippets, brand_name, brand_aliases, competitors)
 
     # Persist scan (best-effort, do not block on failure)
@@ -307,7 +328,7 @@ async def _run_scan(
         agg = aggregated_results[name]
         for qr in agg.per_query_results:
             snippet = qr.content_snippet
-            if snippet:
+            if snippet and qr.source_status == "ok":
                 lines.append(f"### {name} — `{qr.query}`\n{snippet[:3000]}\n")
 
     return "\n".join(lines)

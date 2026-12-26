@@ -7,11 +7,14 @@ AI visibility than backlinks. YouTube (0.737), Reddit, Wikipedia are top signals
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from urllib.parse import quote_plus, urlparse
+import time
+from urllib.parse import quote, quote_plus, urlencode, urlparse
 
-import httpx
 from agents import function_tool
+
+from opencmo.tools.public_fetch import FETCH_TIMEOUT, fetch_public_text
 
 logger = logging.getLogger(__name__)
 
@@ -40,46 +43,63 @@ async def _check_wikipedia(brand_name: str) -> dict:
         "extract": None,
         "score": 0,
     }
-    async with httpx.AsyncClient(timeout=10) as client:
-        # Wikipedia search
-        try:
-            resp = await client.get(
-                "https://en.wikipedia.org/api/rest_v1/page/summary/"
-                + quote_plus(brand_name),
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                if data.get("type") != "disambiguation":
-                    result["has_wikipedia"] = True
-                    result["wikipedia_url"] = data.get("content_urls", {}).get("desktop", {}).get("page")
-                    result["extract"] = (data.get("extract") or "")[:200]
-                    result["score"] += 60
-        except Exception as exc:
-            logger.debug("Wikipedia check failed: %s", exc)
+    deadline = time.monotonic() + FETCH_TIMEOUT
+    try:
+        url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + quote(brand_name, safe="")
+        resp = await fetch_public_text(url, deadline=deadline)
+        if resp.status_code == 200:
+            data = resp.json()
+            page = data.get("content_urls", {}).get("desktop", {}).get("page")
+            if data.get("type") != "disambiguation" and isinstance(page, str) and page.startswith("https://en.wikipedia.org/"):
+                result["has_wikipedia"] = True
+                result["wikipedia_url"] = page
+                extract = data.get("extract")
+                result["extract"] = extract[:200] if isinstance(extract, str) else ""
+                result["score"] += 60
+    except Exception as exc:
+        logger.debug("Wikipedia unavailable (%s)", type(exc).__name__)
 
-        # Wikidata search
-        try:
-            resp = await client.get(
-                "https://www.wikidata.org/w/api.php",
-                params={
-                    "action": "wbsearchentities",
-                    "search": brand_name,
-                    "language": "en",
-                    "format": "json",
-                    "limit": 3,
-                },
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                entities = data.get("search", [])
-                if entities:
+    try:
+        params = urlencode({
+            "action": "wbsearchentities", "search": brand_name,
+            "language": "en", "format": "json", "limit": 3,
+        })
+        resp = await fetch_public_text(f"https://www.wikidata.org/w/api.php?{params}", deadline=deadline)
+        if resp.status_code == 200:
+            entities = resp.json().get("search")
+            if isinstance(entities, list) and entities and isinstance(entities[0], dict):
+                entity_id = entities[0].get("id")
+                if isinstance(entity_id, str) and entity_id.startswith("Q") and entity_id[1:].isdigit():
                     result["has_wikidata"] = True
-                    result["wikidata_id"] = entities[0].get("id")
+                    result["wikidata_id"] = entity_id
                     result["score"] += 40
-        except Exception as exc:
-            logger.debug("Wikidata check failed: %s", exc)
+    except Exception as exc:
+        logger.debug("Wikidata unavailable (%s)", type(exc).__name__)
 
     return result
+
+
+def _domain(url: str) -> str:
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme in {"http", "https"} and parsed.hostname and parsed.username is None:
+            return parsed.hostname.rstrip(".").removeprefix("www.")
+    except ValueError:
+        pass
+    return ""
+
+
+async def _search(query: str, limit: int) -> list[dict]:
+    from opencmo.tools.tavily_helper import tavily_search
+
+    results = await asyncio.wait_for(tavily_search(query, max_results=limit), timeout=FETCH_TIMEOUT)
+    rows = []
+    for entry in (results or [])[:limit]:
+        url = entry.get("url") if isinstance(entry, dict) else getattr(entry, "url", None)
+        title = entry.get("title") if isinstance(entry, dict) else getattr(entry, "title", None)
+        if isinstance(url, str) and _domain(url):
+            rows.append({"url": url, "title": title[:80] if isinstance(title, str) else ""})
+    return rows
 
 
 async def _check_via_tavily(brand_name: str, site: str, platform: str) -> dict:
@@ -92,18 +112,14 @@ async def _check_via_tavily(brand_name: str, site: str, platform: str) -> dict:
         "score": 0,
     }
     try:
-        from opencmo.tools.tavily_helper import tavily_search
-        results = await tavily_search(
-            f'site:{site} "{brand_name}"',
-            max_results=5,
-        )
+        results = await _search(f'site:{site} "{brand_name}"', 5)
         if results:
             result["found"] = True
             result["result_count"] = len(results)
             result["top_url"] = results[0].get("url") if results else None
             result["score"] = min(len(results) * 20, 100)
     except Exception as exc:
-        logger.debug("Tavily search for %s on %s failed: %s", brand_name, site, exc)
+        logger.debug("Tavily unavailable (%s)", type(exc).__name__)
         # Fallback: provide search URL for manual check
         result["search_url"] = f"https://www.google.com/search?q=site:{site}+%22{quote_plus(brand_name)}%22"
     return result
@@ -119,19 +135,19 @@ async def _check_serp_diversity(brand_name: str, own_domain: str | None = None) 
         "score": 0,
     }
     try:
-        from opencmo.tools.tavily_helper import tavily_search
-        results = await tavily_search(brand_name, max_results=10)
+        results = await _search(brand_name, 10)
         if not results:
             return result
 
         result["total_results"] = len(results)
-        own = own_domain.lower().rstrip("/") if own_domain else None
+        domain = (own_domain or "").strip()
+        own = _domain(domain if "://" in domain else "https://" + domain)
 
         for r in results:
             url = r.get("url", "")
-            domain_part = urlparse(url).netloc.lower().replace("www.", "")
+            domain_part = _domain(url)
             # Skip results from the brand's own domain
-            if own and own.replace("www.", "") in domain_part:
+            if own and (domain_part == own or domain_part.endswith("." + own)):
                 continue
             result["third_party_count"] += 1
             result["third_party_sources"].append({
@@ -149,13 +165,15 @@ async def _check_serp_diversity(brand_name: str, own_domain: str | None = None) 
         elif tp == 1:
             result["score"] = 40
     except Exception as exc:
-        logger.debug("SERP diversity check failed for %s: %s", brand_name, exc)
+        logger.debug("SERP unavailable (%s)", type(exc).__name__)
     return result
 
 
 async def _brand_presence_impl(brand_name: str, domain: str | None = None) -> dict:
     """Core implementation — returns structured dict."""
-    import asyncio
+    brand_name = brand_name.strip()
+    if not brand_name:
+        return {"error": "Brand name is required", "brand_name": "", "domain": domain, "footprint_score": 0, "platforms": {}}
 
     # Run all platform checks concurrently
     wiki_task = _check_wikipedia(brand_name)
@@ -182,7 +200,7 @@ async def _brand_presence_impl(brand_name: str, domain: str | None = None) -> di
         ("crunchbase", crunchbase), ("producthunt", ph), ("serp_diversity", serp),
     ]:
         if isinstance(res, Exception):
-            platforms[name] = {"platform": name, "found": False, "error": str(res), "score": 0}
+            platforms[name] = {"platform": name, "found": False, "error": "Platform unavailable", "score": 0}
         else:
             platforms[name] = res
 
@@ -201,6 +219,8 @@ async def _brand_presence_impl(brand_name: str, domain: str | None = None) -> di
 
 def _format_report(data: dict) -> str:
     """Format brand presence as markdown."""
+    if data.get("error"):
+        return f"Brand scan failed: {data['error']}"
     lines = [f"## Brand Digital Footprint — {data['brand_name']}\n"]
 
     score = data["footprint_score"]
