@@ -1,4 +1,4 @@
-"""Web search tool — Tavily-first, then Tapline, with OpenAI WebSearchTool or crawl4ai fallback."""
+"""Web search tool — Tavily-first, then Tapline or SearchApi, with OpenAI WebSearchTool or crawl4ai fallback."""
 
 import logging
 
@@ -56,6 +56,7 @@ async def web_search(query: str) -> str:
 
     source = "tavily"
     try:
+        from opencmo.tools.searchapi_helper import searchapi_search
         from opencmo.tools.tapline_helper import tapline_search
         from opencmo.tools.tavily_helper import tavily_search
 
@@ -63,6 +64,9 @@ async def web_search(query: str) -> str:
         if not results:
             source = "tapline"
             results = await tapline_search(query, max_results=5)
+        if not results:
+            source = "searchapi"
+            results = await searchapi_search(query, max_results=5)
         if results:
             parts = []
             for result in results:
